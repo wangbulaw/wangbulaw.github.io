@@ -264,6 +264,37 @@ img{max-width:100%;}
 .fav-btn:hover{color:#ffd9a8;border-color:rgba(255,180,90,.5);background:rgba(255,170,70,.12);transform:scale(1.08);}
 .fav-btn.on{color:#ffcf8a;border-color:rgba(255,180,90,.55);background:rgba(255,170,70,.16);box-shadow:0 0 18px rgba(255,170,70,.25);}
 
+/* ---------- 空白卡片：中间一个 ＋，代表可以添加新卡片 ---------- */
+.card-add{
+  align-items:center;justify-content:center;padding:0;min-height:380px;
+  color:var(--ink-2);font:inherit;
+  background:linear-gradient(160deg, rgba(255,255,255,.045), rgba(255,255,255,.015) 50%, rgba(255,255,255,.03));
+  border:1px dashed rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 18px 46px rgba(0,0,0,.30);
+}
+.card-add:hover{
+  border-color:rgba(255,255,255,.44);color:var(--ink);
+  background:linear-gradient(160deg, rgba(255,255,255,.085), rgba(255,255,255,.03) 50%, rgba(255,255,255,.06));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 24px 56px rgba(0,0,0,.42), 0 0 40px rgba(120,170,255,.10);
+}
+.card-add .plus{
+  width:34px;height:34px;display:block;opacity:.62;
+  transition:transform .35s var(--ease), opacity .3s;
+}
+.card-add:hover .plus{opacity:1;transform:scale(1.08);}
+
+/* ---------- 轻提示 ---------- */
+.toast{
+  position:fixed;left:50%;bottom:34px;z-index:120;max-width:calc(100vw - 32px);
+  transform:translate(-50%,14px);opacity:0;pointer-events:none;
+  padding:11px 20px;border-radius:999px;font-size:13.5px;letter-spacing:.03em;color:var(--ink);text-align:center;
+  background:rgba(18,18,26,.82);border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 16px 44px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.16);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+  transition:opacity .35s var(--ease), transform .35s var(--ease);
+}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+
 .empty{
   padding:56px 24px;text-align:center;color:var(--ink-2);border-radius:var(--radius);
   background:rgba(255,255,255,.045);border:1px solid var(--line);
@@ -370,6 +401,7 @@ body.locked{overflow:hidden;}
   .section-head{flex-direction:column;align-items:flex-start;gap:6px;}
   .count{padding-bottom:0;}
   .grid{grid-template-columns:1fr;gap:18px;}
+  .card-add{min-height:240px;}
   .chip{padding:8px 14px;font-size:13px;}
   .chip-fav{margin-left:0;}
   .about-grid{grid-template-columns:1fr;}
@@ -429,14 +461,14 @@ body.locked{overflow:hidden;}
       <p class="lede">「灵感棱镜」是一个帮你寻找创意的灵感库。<br>每一张卡片，都是一次对日常的重新观察。</p>
       <label class="search" for="searchInput">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
-        <input id="searchInput" type="search" placeholder="搜索灵感：光、胶带、墙角、手绘……" autocomplete="off" spellcheck="false" aria-label="搜索灵感">
+        <input id="searchInput" type="search" placeholder="搜索灵感：吉羊、生肖、国潮、玉雕……" autocomplete="off" spellcheck="false" aria-label="搜索灵感">
         <kbd aria-hidden="true">/</kbd>
       </label>
       <div class="hero-meta">
         <button class="btn btn-primary" id="heroRandom" type="button">✦ 抽一张灵感卡</button>
         <a class="btn btn-ghost" href="#library">浏览灵感库 ↓</a>
       </div>
-      <p class="hero-stat"><b id="heroCount">10</b> 条灵感正在折射中 · 来自设计、空间与日常</p>
+      <p class="hero-stat"><b id="heroCount">1</b> 条灵感正在折射中 · 下一张，等你来添</p>
     </div>
     <div class="hero-spacer" aria-hidden="true"></div>
   </section>
@@ -448,7 +480,7 @@ body.locked{overflow:hidden;}
         <p class="eyebrow small">THE LIBRARY</p>
         <h2 id="libraryTitle">灵感卡片</h2>
       </div>
-      <p class="count" id="resultCount" aria-live="polite">共 10 条灵感</p>
+      <p class="count" id="resultCount" aria-live="polite">共 1 条灵感</p>
     </div>
     <div class="toolbar">
       <div class="chips" id="chips" role="group" aria-label="按类别筛选"></div>
@@ -474,12 +506,12 @@ body.locked{overflow:hidden;}
       <article class="glass about-card reveal">
         <span class="num">02</span>
         <h3>怎么用</h3>
-        <p>在顶部搜索或按类别筛选；点开卡片看完整拆解；点 ♡ 收藏喜欢的灵感（保存在你的浏览器里）；没有头绪时，就按「抽一张灵感卡」交给运气。</p>
+        <p>在顶部搜索或按类别筛选；点开卡片看完整拆解；点 ♡ 收藏喜欢的灵感（保存在你的浏览器里）；没有头绪时，就按「抽一张灵感卡」交给运气。想添新卡片，就点灵感库末尾那张带 ＋ 的空白卡片。</p>
       </article>
       <article class="glass about-card reveal">
         <span class="num">03</span>
         <h3>关于内容</h3>
-        <p>《吉羊·如意》是真实收录的作品；其余卡片为示例灵感，配图来自 <a href="https://www.pexels.com" target="_blank" rel="noopener">Pexels</a> 免费图库（作者见卡片详情）。页面背景为纯代码实时渲染的液态玻璃效果。</p>
+        <p>灵感库目前只收录了《吉羊·如意》一张作品卡片，其余都留白——那张空白卡片上的 ＋，是留给下一张灵感的位置。页面背景为纯代码实时渲染的液态玻璃效果，未使用任何背景图片。</p>
       </article>
     </div>
   </section>
@@ -524,9 +556,12 @@ body.locked{overflow:hidden;}
   </div>
 </div>
 
+<!-- 轻提示 -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 /* ============================================================
-   一、灵感数据（10 张卡片）
+   一、灵感数据（1 张卡片；网格末尾的 ＋ 空白卡片用于占位“添加新卡片”）
    ============================================================ */
 const CATEGORIES = [
   { key: 'all',     label: '全部' },
@@ -549,105 +584,6 @@ const INSPIRATIONS = [
     use: '找一个大主题（生肖、节气、器物），先挖出它背后真正在意的文化情绪，再换一种材质、一套现代图形语言去表达——旧符号不必照搬，可以重新设计它的“呈现方式”。',
     tags: ['东方美学', '生肖羊', '国潮', '玉雕质感', '柿蒂纹'],
     source: '来源：小红书 @稻草 · #生肖羊 #美陈设计 #IP设计'
-  },
-  {
-    id: 'stair-library',
-    title: '楼梯下的图书馆',
-    cat: 'space', catLabel: '空间',
-    cover: 'assets/stair-library.jpg',
-    sum: '楼梯底下最容易浪费的三角区，可以是一间只属于你的图书馆。',
-    idea: '顺着楼梯的斜线定制整面书架，再塞进一张单人椅和一盏灯——别人眼里的“过道”，就成了自己的阅读角。空间的斜角不是缺陷，反而是最有辨识度的形状。',
-    use: '回家找一找最“没用”的那 1–2 平米角落，先别急着买柜子：想想它适合被改造成一个什么小场景——阅读角、咖啡角，还是一个换鞋凳？',
-    tags: ['楼梯改造', '嵌入式书架', '阅读角', '小户型'],
-    source: '配图：<a href="https://www.pexels.com/photo/6956622/" target="_blank" rel="noopener">Pexels</a> · Max Vakhtbovych'
-  },
-  {
-    id: 'pendant-light',
-    title: '先有光，再有房间',
-    cat: 'space', catLabel: '空间',
-    cover: 'assets/pendant-light.jpg',
-    sum: '一盏灯挂得低一点，普通角落也会变成有故事的角落。',
-    idea: '吊灯不一定只为桌面服务：把它降到视线附近，让光只集中在“一件家具、一本书、一张椅子”上，房间立刻有了焦点，其余的地方自然退到暗处。',
-    use: '下次拍照、布置书桌或改造房间时，试试“只点亮一盏灯”的减法：关掉顶灯，把光藏在需要被看见的东西旁边。',
-    tags: ['灯光', '氛围感', '极简', '家居'],
-    source: '配图：<a href="https://www.pexels.com/photo/1955549/" target="_blank" rel="noopener">Pexels</a> · H&amp;CO'
-  },
-  {
-    id: 'moss-terrarium',
-    title: '掌心里的苔藓星球',
-    cat: 'life', catLabel: '生活',
-    cover: 'assets/moss-terrarium.jpg',
-    sum: '一个玻璃罐 + 几撮苔藓，桌上就多了一颗会呼吸的微行星。',
-    idea: '苔藓不需要大花园：透明玻璃容器让根系、土层和小小的绿色一起可见，像把一整个生态系统缩小收进口袋，也把“生命力”变成桌面上每天都看得见的东西。',
-    use: '试着用“微缩版本”去理解一个复杂的系统——地图、房间、城市、生态系统；先试试用一只手能托住的大小去表达它。',
-    tags: ['苔藓', '微景观', '玻璃容器', '自然'],
-    source: '配图：<a href="https://www.pexels.com/photo/7401763/" target="_blank" rel="noopener">Pexels</a> · Huy Phan'
-  },
-  {
-    id: 'washi-tape',
-    title: '一卷胶带的平面设计',
-    cat: 'visual', catLabel: '视觉',
-    cover: 'assets/washi-tape.jpg',
-    sum: '把图案卷起来，一卷和纸胶带就是最小单位的平面设计。',
-    idea: '胶带便宜、可撕、可贴在任何东西上——把喜欢的色彩和图形印到一小截胶带上，普通的本子、水杯和快递盒，就成了自己设计的“展品”。',
-    use: '想练平面设计又不想一上来就做海报？试着在 15mm 宽的条带上做一套连续图案，顺手给自己的文具换个皮肤。',
-    tags: ['和纸胶带', '平面设计', '文具', '图案'],
-    source: '配图：<a href="https://www.pexels.com/photo/4729797/" target="_blank" rel="noopener">Pexels</a> · Joseph Rodriguez'
-  },
-  {
-    id: 'umbrella-stand',
-    title: '给雨天留个位置',
-    cat: 'life', catLabel: '生活',
-    cover: 'assets/umbrella-stand.jpg',
-    sum: '一排白色伞桶放在门口，雨天的伞也有了属于自己的陈列。',
-    idea: '好的收纳不只是“不脏不乱”，而是在进门的第一秒就给人秩序感：同一色系的桶、同一种高度、同一个朝向，连雨天都变得好看。',
-    use: '整理玄关或书桌一角时，试试“统一容器、统一颜色、统一朝向”这三件事——杂乱的东西常常不需要扔掉，只需要排好队。',
-    tags: ['收纳', '玄关', '雨天', '秩序感'],
-    source: '配图：<a href="https://www.pexels.com/photo/26561163/" target="_blank" rel="noopener">Pexels</a> · Jan van der Wolf'
-  },
-  {
-    id: 'sticky-wall',
-    title: '一整面墙的便利贴',
-    cat: 'life', catLabel: '生活',
-    cover: 'assets/sticky-wall.jpg',
-    sum: '想不出的答案，也许只是因为你还没把它贴到墙上。',
-    idea: '把点子一张张写在便利贴上，贴满整面墙，再重新排列——思考的过程被“可视化”之后，新的连接会自己冒出来。',
-    use: '下次做计划或头脑风暴，别只对着手机备忘录：写下来、贴出来、移动它，让想法从线性的文字，变成可以随手拖动的地图。',
-    tags: ['便利贴', '头脑风暴', '可视化思考', '工作方法'],
-    source: '配图：<a href="https://www.pexels.com/photo/12797275/" target="_blank" rel="noopener">Pexels</a> · Connor Scott McManus'
-  },
-  {
-    id: 'sketch-wall',
-    title: '草稿铺满一墙',
-    cat: 'product', catLabel: '产品',
-    cover: 'assets/sketch-wall.jpg',
-    sum: '好点子常常躲在第 37 张丑草图的后面。',
-    idea: '把每一版产品造型草图都钉在墙上，不急着删——并排看的过程里，最容易发现“哪一笔是对的”。草稿不是最后的答案，而是通往答案的线索。',
-    use: '做设计或写方案时，先追求数量而不是“完美第一稿”：同一题目画 10 个版本贴出来再一起挑，通常比反复修饰第 1 个更快到达好点子。',
-    tags: ['草图', '工业设计', '过程草图', '发散'],
-    source: '配图：<a href="https://www.pexels.com/photo/9733006/" target="_blank" rel="noopener">Pexels</a> · KoolShooters'
-  },
-  {
-    id: 'light-beam',
-    title: '黑暗里的一束光',
-    cat: 'space', catLabel: '空间',
-    cover: 'assets/light-beam.jpg',
-    sum: '一个昏暗的房间，只要开一扇小窗，就够讲一个故事。',
-    idea: '光本身就是一种“软装”：比起把整个房间填满，把光集中在一小块地方，反而会让空间显得更深、更有情绪。',
-    use: '拍照、做 PPT 封面或布置房间时，试试“大面积暗 + 一小块亮”的对比，让视线自然落在你要强调的地方。',
-    tags: ['光影', '氛围', '留白', '摄影'],
-    source: '配图：<a href="https://www.pexels.com/photo/18820283/" target="_blank" rel="noopener">Pexels</a> · Aleksandar Spasojevic'
-  },
-  {
-    id: 'polaroids',
-    title: '把照片印出来再挑',
-    cat: 'visual', catLabel: '视觉',
-    cover: 'assets/polaroids.jpg',
-    sum: '手机里存了几千张照片，不如洗出几十张摊在桌上重新排一遍。',
-    idea: '屏幕里的照片可以无限滑动、删除，但摊在桌上的实体照片能并排、能重叠、能随手挪动——排列本身，就是在做选择。',
-    use: '做作品集或回顾一天时，试试先打印（哪怕是小尺寸）再摆一摆：哪几张放在一起最有故事，一眼就能看出来。',
-    tags: ['拍立得', '排版', '照片整理', '实体感'],
-    source: '配图：<a href="https://www.pexels.com/photo/8266758/" target="_blank" rel="noopener">Pexels</a> · Erik Mclean'
   }
 ];
 
@@ -1026,6 +962,16 @@ void main(){
   let currentId = null;
   let lastFocus = null;
 
+  /* ---------- 轻提示 ---------- */
+  const toastEl = $('toast');
+  let toastTimer = null;
+  function showToast (msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 3000);
+  }
+
   function isFav (id) { return favs.indexOf(id) !== -1; }
   function saveFavs () {
     try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (e) {}
@@ -1042,14 +988,25 @@ void main(){
     });
   }
 
-  /* ---------- 标签 chips ---------- */
+  /* ---------- 标签 chips（只显示有卡片的分类） ---------- */
   function renderChips () {
-    chipsBox.innerHTML = CATEGORIES.map(function (c) {
-      const n = c.key === 'all' ? INSPIRATIONS.length : INSPIRATIONS.filter(function (x) { return x.cat === c.key; }).length;
+    const countOf = function (c) {
+      return c.key === 'all' ? INSPIRATIONS.length : INSPIRATIONS.filter(function (x) { return x.cat === c.key; }).length;
+    };
+    const cats = CATEGORIES.filter(function (c) { return c.key === 'all' || countOf(c) > 0; });
+    if (!cats.some(function (c) { return c.key === state.cat; })) state.cat = 'all';
+    chipsBox.innerHTML = cats.map(function (c) {
+      const n = countOf(c);
       return '<button type="button" class="chip' + (state.cat === c.key ? ' active' : '') + '" data-cat="' + c.key + '" aria-pressed="' + (state.cat === c.key) + '">' +
              esc(c.label) + '<em>' + n + '</em></button>';
     }).join('');
   }
+
+  /* ---------- 空白「添加新卡片」卡位 ---------- */
+  const ADD_TILE_HTML =
+    '<button type="button" class="card card-add" style="--i:1" aria-label="添加新的灵感卡片">' +
+      '<svg class="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
+    '</button>';
 
   /* ---------- 卡片渲染 ---------- */
   function cardHTML (it, i) {
@@ -1094,7 +1051,7 @@ void main(){
 
   function renderGrid () {
     const list = getFiltered();
-    grid.innerHTML = list.map(cardHTML).join('');
+    grid.innerHTML = list.map(cardHTML).join('') + ADD_TILE_HTML;
     emptyBox.hidden = list.length !== 0;
 
     const filtered = state.query.trim() || state.cat !== 'all' || state.favOnly;
@@ -1258,14 +1215,20 @@ void main(){
     const fbtn = e.target.closest('.fav-btn');
     if (fbtn) { e.stopPropagation(); toggleFav(fbtn.dataset.fav); return; }
     const card = e.target.closest('.card');
-    if (card) openModal(card.dataset.id);
+    if (!card) return;
+    if (card.classList.contains('card-add')) {
+      if (window.lens) window.lens.rippleCenter();
+      showToast('留白已就位 —— 下一张灵感，等你来添。');
+      return;
+    }
+    openModal(card.dataset.id);
   });
 
   grid.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (e.target.closest('.fav-btn')) return;
     const card = e.target.closest('.card');
-    if (card) { e.preventDefault(); openModal(card.dataset.id); }
+    if (card && !card.classList.contains('card-add')) { e.preventDefault(); openModal(card.dataset.id); }
   });
 
   [$('heroRandom'), $('navRandom')].forEach(function (btn) {
