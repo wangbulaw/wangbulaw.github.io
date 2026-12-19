@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>灵感棱镜 INSPRISM · 创意寻找网站</title>
-<meta name="description" content="灵感棱镜是一个创意寻找网站：收集、拆解与重新发现日常里的灵感卡片。页面背景随滚动从海面一路下潜到 10,935 米的深海，搜索框光带与卡片的液态玻璃外壳均由纯代码实时渲染。">
+<meta name="description" content="灵感棱镜是一个创意寻找网站：收集、拆解与重新发现日常里的灵感卡片。页面背景随滚动从海面一路下潜到 10,935 米的深海，搜索框外框与卡片的液态玻璃均由纯代码实时渲染。">
 <meta name="theme-color" content="#062a3c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='45%25' r='58%25'%3E%3Cstop offset='0' stop-color='%232a2d3c'/%3E%3Cstop offset='1' stop-color='%2306070c'/%3E%3C/radialGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%2364d2ff'/%3E%3Cstop offset='.5' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23ffb340'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%23050609'/%3E%3Ccircle cx='32' cy='32' r='21' fill='url(%23g)' stroke='%23ffffff' stroke-opacity='.75' stroke-width='1.5'/%3E%3Cellipse cx='32' cy='33' rx='15' ry='4.5' fill='url(%23b)' opacity='.95'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
@@ -13,7 +13,7 @@
 /* ============================================================
    灵感棱镜 INSPRISM — 单文件静态站
    背景：向下滚动即从海面潜入深海（WebGL 着色器 + Canvas 粒子，纯代码实时合成，无图片素材）；
-   顶部搜索框与每张卡片都内嵌 WebGL 着色器实时渲染的液态玻璃
+   顶部搜索框的外框与每张卡片都内嵌 WebGL 着色器实时渲染的液态玻璃
    ============================================================ */
 :root{
   --bg:#050508;
@@ -51,13 +51,13 @@ button{font-family:inherit;color:inherit;}
 a{color:inherit;}
 img{max-width:100%;}
 
-/* ---------- 搜索框里的液态玻璃画布（着色器直接绘制，无 WebGL 时退回纯 CSS 渐变） ---------- */
-#search-glass{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none;}
+/* ---------- 搜索框外框上的液态玻璃画布（只画边缘一圈玻璃外框，中间透明；无 WebGL 时退回纯 CSS） ---------- */
+#search-glass{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:3;pointer-events:none;}
 .no-webgl #search-glass{display:none;}
 .no-webgl .search{
-  background:
-    radial-gradient(64% 140% at 50% 128%, rgba(255,186,88,.50), rgba(96,176,255,.34) 44%, transparent 76%),
-    linear-gradient(135deg, rgba(40,44,74,.92), rgba(14,14,22,.94));
+  background:linear-gradient(180deg, rgba(12,24,38,.74), rgba(6,14,24,.68));
+  border-color:rgba(255,255,255,.30);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32), inset 0 -18px 34px rgba(0,0,0,.35), 0 0 0 3px rgba(255,180,90,.16), 0 0 24px rgba(100,180,255,.22), 0 18px 50px rgba(0,0,0,.45);
 }
 
 /* ---------- 顶部导航（sticky 吸顶） ---------- */
@@ -143,17 +143,17 @@ img{max-width:100%;}
 .lede{font-size:clamp(15px,1.35vw,18px);color:var(--ink-2);line-height:1.9;font-weight:300;margin-bottom:36px;}
 .search{
   position:relative;display:flex;align-items:center;gap:12px;width:min(640px,100%);max-width:100%;margin:0 0 26px;
-  padding:6px 10px 6px 24px;border-radius:999px;overflow:hidden;isolation:isolate;text-align:left;
-  background:linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
-  border:1px solid rgba(255,255,255,.17);
-  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 18px 50px rgba(0,0,0,.45);
+  padding:6px 12px 6px 26px;border-radius:999px;overflow:hidden;isolation:isolate;text-align:left;
+  background:linear-gradient(180deg, rgba(12,24,38,.62), rgba(6,14,24,.56));
+  border:1px solid rgba(255,255,255,.09);
+  -webkit-backdrop-filter:blur(24px) saturate(135%);backdrop-filter:blur(24px) saturate(135%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), inset 0 -18px 34px rgba(0,0,0,.30), 0 18px 50px rgba(0,0,0,.45);
   transition:border-color .3s, box-shadow .4s var(--ease);
 }
-.search:hover{border-color:rgba(255,255,255,.27);}
+.search:hover{border-color:rgba(255,255,255,.16);}
 .search:focus-within{
-  border-color:rgba(255,255,255,.42);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 20px 60px rgba(0,0,0,.52), 0 0 0 5px rgba(100,210,255,.10), 0 0 64px rgba(110,170,255,.20);
+  border-color:rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14), inset 0 -18px 34px rgba(0,0,0,.28), 0 20px 60px rgba(0,0,0,.52), 0 0 54px rgba(90,160,255,.16), 0 0 22px rgba(255,180,90,.10);
 }
 .search > svg,.search > input,.search > kbd{position:relative;z-index:1;}
 .search svg{width:20px;height:20px;flex:none;color:var(--ink-2);transition:color .3s;}
@@ -163,7 +163,7 @@ img{max-width:100%;}
   font-size:16px;font-family:inherit;padding:14px 0;letter-spacing:.01em;
   text-shadow:0 1px 10px rgba(3,3,8,.85);
 }
-.search input::placeholder{color:rgba(235,235,245,.52);}
+.search input::placeholder{color:rgba(235,240,250,.55);}
 .search input::-webkit-search-cancel-button{-webkit-appearance:none;}
 .search kbd{
   flex:none;font-family:inherit;font-size:12px;color:var(--ink-2);
@@ -614,7 +614,7 @@ body.locked{overflow:hidden;}
       <h1>把日常，<br><span class="prism">折射</span>成灵感。</h1>
       <p class="lede">「灵感棱镜」是一个帮你寻找创意的灵感库。<br>每一张卡片，都是一次对日常的重新观察。</p>
       <label class="search" for="searchInput" id="searchBox">
-        <!-- 液态玻璃：纯 WebGL 着色器绘制，铺满整个搜索框 -->
+        <!-- 液态玻璃外框：WebGL 着色器只画搜索框边缘的一圈液态玻璃，中间输入区保持干净 -->
         <canvas id="search-glass" aria-hidden="true"></canvas>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
         <input id="searchInput" type="search" placeholder="搜索灵感：吉羊、生肖、国潮、玉雕……" autocomplete="off" spellcheck="false" aria-label="搜索灵感">
@@ -667,7 +667,7 @@ body.locked{overflow:hidden;}
       <article class="glass about-card reveal">
         <span class="num">03</span>
         <h3>关于内容</h3>
-        <p>灵感库目前只收录了《吉羊·如意》一张作品卡片，其余都留白——那张空白卡片上的 ＋，是留给下一张灵感的位置。整页背景是一片纯代码实时合成的海：从海面波光一路下潜到 10,935 米的超深渊带，越往下越暗；搜索框与每张卡片的液态玻璃外壳同样由 WebGL 着色器实时渲染。</p>
+        <p>灵感库目前只收录了《吉羊·如意》一张作品卡片，其余都留白——那张空白卡片上的 ＋，是留给下一张灵感的位置。整页背景是一片纯代码实时合成的海：从海面波光一路下潜到 10,935 米的超深渊带，越往下越暗；搜索框的外框与每张卡片的液态玻璃外壳同样由 WebGL 着色器实时渲染。</p>
       </article>
     </div>
   </section>
@@ -675,7 +675,7 @@ body.locked{overflow:hidden;}
 
 <footer class="footer">
   <p>灵感棱镜 INSPRISM · 用好奇心折射日常</p>
-  <p class="tiny">© 2026 wangbulaw · 深海背景、搜索框与卡片的液态玻璃均由纯代码实时合成</p>
+  <p class="tiny">© 2026 wangbulaw · 深海背景、搜索框外框与卡片的液态玻璃均由纯代码实时合成</p>
 </footer>
 
 <!-- ===== 灵感详情弹层 ===== -->
@@ -744,8 +744,8 @@ const INSPIRATIONS = [
 ];
 
 /* ============================================================
-   二、搜索框里的液态玻璃 — WebGL 着色器（纯代码，无图片素材）
-   参考：Siri 液态玻璃的色散光带、透镜折射与高光轮廓
+   二、搜索框外框上的液态玻璃 — WebGL 着色器（纯代码，无图片素材）
+   参考：Siri 液态玻璃的色散、透镜折射与高光轮廓；只画胶囊边缘的一圈玻璃外框，输入区保持透明
    ============================================================ */
 (function initSearchGlass () {
   const canvas = document.getElementById('search-glass');
@@ -756,7 +756,7 @@ const INSPIRATIONS = [
 
   function fallback () { root.classList.add('no-webgl'); }
 
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' })
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false, powerPreference: 'high-performance' })
           || canvas.getContext('experimental-webgl');
   if (!gl) { fallback(); return; }
 
@@ -795,10 +795,36 @@ float vnoise(vec2 p){
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+float fbm3(vec2 p){
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 3; i++){
+    s += a * vnoise(p);
+    p = p * 2.03 + vec2(11.3, 7.7);
+    a *= 0.5;
+  }
+  return s;
+}
+
 /* 胶囊形（两端半圆）有向距离：uv 以「搜索框高度」为 1，y ∈ [-0.5, 0.5] */
 float sdPill(vec2 p, vec2 b, float r){
   vec2 q = abs(p) - b + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+/* 外框里流动的液态光丝：两条速度不同的细光带沿框体横向流淌，th 是框体厚度方向 */
+float silkAt(float x, float th, float t){
+  vec2 q1 = vec2(x * 1.45 + t * 0.14, th * 1.9 + 1.3 + 0.55 * sin(x * 0.9 - t * 0.35));
+  float v1 = pow(clamp(1.0 - abs(fbm3(q1) - 0.5) * 4.2, 0.0, 1.0), 3.0);
+  vec2 q2 = vec2(x * 2.30 - t * 0.10 + 4.7, th * 2.8 + 0.2 + 0.40 * sin(x * 1.3 + t * 0.28));
+  float v2 = pow(clamp(1.0 - abs(fbm3(q2) - 0.5) * 4.8, 0.0, 1.0), 4.0);
+  return v1 * 0.55 + v2 * 0.35;
+}
+
+float liquidHaze(float x, float th, float t){
+  vec2 p = vec2(x * 1.35 - t * 0.09 + 3.1,
+                th * 1.35 + 0.7 + 0.55 * sin(x * 0.85 + t * 0.34));
+  return fbm3(p);
 }
 
 void main(){
@@ -811,93 +837,99 @@ void main(){
   float introE = smoothstep(0.0, 1.0, clamp(u_intro, 0.0, 1.0));
   float hover = clamp(u_hover, 0.0, 1.0);
   float focus = clamp(u_focus, 0.0, 1.0);
-  float energy = 0.40 + 0.60 * max(hover, focus) + 0.35 * u_pulse;
+  float energy = 0.42 + 0.58 * max(hover, focus) + 0.30 * u_pulse;
 
   float d = sdPill(uv, vec2(asp * 0.5, 0.5), 0.5);
-  float edge = -d;                                   /* 到玻璃边缘的内侧距离 */
+  float edge = -d;                                 /* 到胶囊外沿的内侧距离（>0 在框内） */
 
-  /* ---------- 玻璃底 ---------- */
-  vec3 col = vec3(0.026, 0.028, 0.040);
-  col += vec3(0.052, 0.055, 0.078) * smoothstep(-0.5, 0.5, uv.y);
-  col += vec3(0.022, 0.030, 0.058) * smoothstep(0.22, -0.5, uv.y) * (0.65 + 0.45 * focus);
+  /* ---------- 外框范围：只有贴近胶囊边缘的一圈才画，中间输入区完全透明 ---------- */
+  float RING = 0.205;                              /* 液态玻璃外框宽度：约为框高的 1/5 */
+  float th = clamp(edge / RING, 0.0, 1.0);         /* 0 = 最外沿，1 = 外框内沿 */
+  float ring = smoothstep(RING + 0.030, RING - 0.040, edge) * smoothstep(-0.014, 0.012, edge);
 
-  /* 指针处的柔和冷光 */
-  vec2 mp = vec2(u_mouse.x * asp * 0.5, u_mouse.y * 0.5);
-  float md = length((uv - mp) * vec2(0.50, 1.70));
-  col += vec3(0.070, 0.084, 0.130) * exp(-md * 3.2) * (0.28 + 0.72 * hover);
+  float px = u_mouse.x * asp * 0.5;
+  float nearPtr = exp(-sq((uv.x - px) / 1.05));    /* 指针附近的框段被点亮 */
+  float topness = smoothstep(-0.55, 0.55, uv.y);   /* 0 底 → 1 顶 */
 
-  /* ---------- 液面：一条流动的棱镜色散光带 ---------- */
-  float lv = mix(-0.66, -0.215 + 0.065 * focus + 0.034 * u_mouse.y + 0.040 * u_pulse, introE);
+  /* ---------- 一、液态玻璃外框本体：暗色玻璃 + 冷暖厚度渐变 ---------- */
+  vec3 fillCol = mix(vec3(0.022, 0.050, 0.105), vec3(0.050, 0.066, 0.090), topness);
+  fillCol += vec3(0.030, 0.026, 0.040) * (1.0 - th) * (0.4 + 0.6 * topness);
+  float fillA = ring * (0.80 + 0.08 * (1.0 - th));
 
-  /* 点击涟漪：从落点扩散，扰动液面 */
-  vec2 rp = uv - u_ripple.xy;
+  /* ---------- 二、外框里流动的液态光丝（棱镜色差只出现在光丝边缘，克制不刺眼） ---------- */
   float rt = t - u_ripple.z;
-  float rw = 0.0;
+  float rip = 0.0;
   float ripWave = 0.0;
   if (u_ripple.w > 0.001 && rt > 0.0 && rt < 3.2) {
-    float rr = length(rp * vec2(0.80, 1.55));
-    float front = rt * 1.45;
-    float envR = exp(-sq((rr - front) / 0.26)) * exp(-rt * 1.45) * u_ripple.w;
-    rw = envR;
-    ripWave = sin((rr - front) * 30.0) * envR * 0.055;
+    float rr = length((uv - u_ripple.xy) * vec2(0.85, 1.45));
+    float front = rt * 1.30;
+    float env = exp(-sq((rr - front) / 0.24)) * exp(-rt * 1.35) * u_ripple.w;
+    rip = env;
+    ripWave = sin((rr - front) * 26.0) * env;
   }
 
-  float wave = 0.042 * sin(uv.x * 1.55 + t * 0.90)
-             + 0.017 * sin(uv.x * 3.60 - t * 1.25 + 1.3)
-             + 0.007 * sin(uv.x * 8.20 + t * 2.00 + 0.4);
-  /* 指针附近的液面被轻轻顶起 */
-  wave += 0.060 * u_mouse.y * exp(-sq((uv.x - mp.x) / 1.30)) * (0.30 + 0.70 * hover);
-  wave += 0.024 * sin(uv.x * 2.30 + t * 1.60) * u_pulse;
+  float thw = th + ripWave * 0.03;
+  float dispW = 0.022 + 0.020 * th;                /* 色散错位 1–2px */
+  float sG = silkAt(uv.x, thw, t);
+  float sR = silkAt(uv.x - dispW, thw, t);
+  float sB = silkAt(uv.x + dispW, thw, t);
 
-  float surf = lv + wave * (0.50 + 0.50 * introE) + ripWave;
-  float yb = uv.y - surf;                            /* >0 在液面之上，<0 在液体里 */
+  /* 冷暖缓慢流转：上方偏暖金，下方偏冰蓝 */
+  float hueMix = smoothstep(-0.55, 0.55, uv.y + 0.26 * sin(uv.x * 1.1 + t * 0.20 + 0.6));
+  vec3 silkCol = mix(vec3(0.44, 0.74, 1.00), vec3(1.00, 0.76, 0.42), hueMix);
+  vec3 silkLight = silkCol * sG * 0.95
+                 + vec3(1.0, 0.97, 0.93) * sG * sG * 0.38
+                 + vec3(max(sR - sG, 0.0), 0.0, max(sB - sG, 0.0)) * 0.85;
 
-  /* 白芯 + 上方金边 + 下方蓝晕（分通道错位叠加 = 棱镜色散） */
-  float glint = 0.86 + 0.18 * vnoise(vec2(uv.x * 2.2 + t * 0.12, t * 0.18)) + 0.16 * focus;
-  float gR = exp(-sq((yb - 0.052) / 0.058));
-  float gG = exp(-sq((yb - 0.034) / 0.052));
-  float gB = exp(-sq((yb + 0.045) / 0.070));
-  vec3 band = vec3(gR, gG, gB) * glint;
-  float core = exp(-sq((yb + 0.004) / 0.020)) * (0.90 + 0.22 * focus + 0.30 * u_pulse);
-  col += band * (0.66 + 0.22 * energy);
-  col += vec3(1.0, 0.975, 0.93) * core * 0.88 * (0.62 + 0.38 * introE);
+  float haze = liquidHaze(uv.x, th, t);
+  vec3 hazeCol = mix(vec3(0.07, 0.20, 0.42), vec3(0.38, 0.25, 0.12), hueMix);
+  float boost = 0.58 + 0.42 * energy + 0.55 * nearPtr * hover + 0.25 * focus;
+  vec3 L = (silkLight + hazeCol * haze * 0.50) * boost * ring;
+  L += vec3(0.55, 0.78, 1.0) * rip * 0.45 * ring;
 
-  /* 液面上下的大范围柔和晕染 */
-  col += vec3(0.96, 0.86, 0.68) * exp(-sq((yb - 0.110) / 0.150)) * 0.062 * glint;
-  col += vec3(0.42, 0.62, 1.00) * exp(-sq((yb + 0.125) / 0.165)) * 0.105 * glint;
-  /* 液面以下的青蓝液体 */
-  col += vec3(0.022, 0.042, 0.092) * smoothstep(0.02, -0.22, yb) * (0.75 + 0.35 * focus);
-  /* 液体里的一条次级焦散暗光 */
-  float caust = exp(-sq((yb + 0.155 - 0.016 * sin(uv.x * 2.1 - t * 0.7)) / 0.026));
-  col += vec3(0.30, 0.52, 0.95) * caust * (0.09 + 0.08 * vnoise(vec2(uv.x * 1.8 - t * 0.25, 3.7)));
-  /* 涟漪的冷色微光 */
-  col += vec3(0.55, 0.74, 1.00) * rw * 0.085;
+  /* ---------- 三、玻璃边缘的高光、内壁折射线与泛光 ---------- */
+  /* 最外沿的镜面亮线：R/G/B 沿框体厚度方向错开一点，形成细窄的棱镜彩边 */
+  vec3 eo = vec3(edge + 0.0055, edge, edge - 0.0055);
+  vec3 outer = vec3(exp(-sq((eo.x - 0.020) / 0.017)),
+                    exp(-sq((eo.y - 0.020) / 0.017)),
+                    exp(-sq((eo.z - 0.020) / 0.017)));
+  float outerMod = 0.55 + 0.32 * smoothstep(-0.35, 0.45, uv.y) + 0.28 * nearPtr * hover + 0.20 * focus;
+  L += outer * vec3(0.93, 0.95, 1.0) * 0.48 * outerMod;
 
-  /* ---------- 玻璃质感：高光、扫光、内壁轮廓 ---------- */
-  /* 顶部一条柔和的窗光反射 */
-  float gloss = exp(-sq((uv.y - 0.385) / 0.085)) * (0.55 + 0.45 * sin(uv.x * 0.42 + u_mouse.x * 1.4 + 0.6));
-  col += vec3(0.90, 0.94, 1.0) * gloss * (0.075 + 0.045 * hover);
-  /* 随指针在玻璃上滑过的扫光 */
-  float sweep = exp(-sq((uv.x - u_mouse.x * asp * 0.42) / 1.15)) * exp(-sq(uv.y / 0.42));
-  col += vec3(0.72, 0.80, 0.98) * sweep * 0.060 * hover;
+  /* 内壁的折射线：细而清晰，冷暖随位置渐变 */
+  vec3 ei = vec3(edge - 0.0050, edge, edge + 0.0050);
+  float innerPos = RING - 0.045;
+  vec3 inner = vec3(exp(-sq((ei.x - innerPos) / 0.024)),
+                    exp(-sq((ei.y - innerPos) / 0.024)),
+                    exp(-sq((ei.z - innerPos) / 0.024)));
+  L += inner * mix(vec3(0.74, 0.86, 1.0), vec3(1.0, 0.90, 0.78), hueMix)
+       * (0.30 + 0.24 * focus + 0.14 * hover);
 
-  /* 内壁轮廓高光（上亮下暗） */
-  float rim = exp(-sq((edge - 0.022) / 0.018));
-  col += vec3(0.90, 0.94, 1.0) * rim * (0.15 + 0.20 * smoothstep(-0.10, 0.50, uv.y) + 0.13 * focus);
-  /* 底部内侧的一线反光 */
-  col += vec3(0.70, 0.80, 1.0) * exp(-sq((uv.y + 0.448) / 0.028)) * (0.075 + 0.045 * hover);
-  /* 贴边的薄膜冷色 */
-  col += vec3(0.55, 0.66, 0.95) * smoothstep(0.10, 0.0, edge) * 0.085;
+  /* 外框顶部的窗光反射 */
+  float gloss = exp(-sq((edge - 0.090) / 0.055)) * exp(-sq((uv.y - 0.44) / 0.10))
+              * (0.55 + 0.45 * sin(uv.x * 0.55 - t * 0.25 + 1.0));
+  L += vec3(0.88, 0.93, 1.0) * gloss * (0.14 + 0.08 * hover) * ring;
 
-  col *= mix(0.30, 1.0, introE);
+  /* 外框向深色输入区晕进去的一层柔光 */
+  float spill = exp(-max(edge - RING, 0.0) * 17.0) * smoothstep(RING - 0.02, RING + 0.06, edge);
+  L += mix(vec3(0.14, 0.32, 0.58), vec3(0.50, 0.34, 0.18), hueMix) * spill * (0.14 + 0.10 * energy);
 
-  /* 胶片颗粒 + 抖动去色带 */
-  float frame = floor(t * 18.0);
-  float gr = hash21(frag + vec2(frame * 7.31, frame * 3.17));
-  col += (gr - 0.5) * 0.030;
-  col += (hash21(frag * 0.713 + 11.3) - 0.5) * 0.012;
+  /* 贴外沿的一圈薄膜冷色 */
+  L += vec3(0.42, 0.58, 0.95) * smoothstep(0.090, 0.0, edge) * 0.09 * ring;
 
-  gl_FragColor = vec4(max(col, 0.0), 1.0);
+  L *= introE;
+  fillA *= introE;
+
+  /* 颗粒只落在玻璃上，输入区保持干净 */
+  float frame = floor(t * 16.0);
+  float grain = (hash21(frag + vec2(frame * 7.31, frame * 3.17)) - 0.5) * 0.045
+              + (hash21(frag * 0.713 + 11.3) - 0.5) * 0.020;
+  float alpha = clamp(fillA + max(max(L.r, max(L.g, L.b)), 0.0), 0.0, 1.0);
+  L *= 1.0 + grain * step(0.02, alpha);
+
+  vec3 premult = fillCol * fillA + L;
+  premult = min(premult, vec3(alpha));             /* 预乘 alpha 不超过 alpha，边缘才不发脏 */
+  gl_FragColor = vec4(max(premult, 0.0), alpha);
 }
 `;
 
