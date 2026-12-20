@@ -5,7 +5,7 @@
 - 纯静态单页站点（`index.html` 内联 CSS/JS），部署在 GitHub Pages：<https://wangbulaw.github.io/>
 - 深海背景（纯代码实时合成，无图片素材）：页面顶部是海面的天光、波光焦散与光柱，向下滚动即一路下潜到 10,935 m 的超深渊带，海水由灰青渐变为墨黑
   - `#ocean-bg`：WebGL 片元着色器，按深度插值水色、光柱随深度衰减、深海雾状暗流
-  - `#ocean-life`：2D Canvas 粒子层，包含水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥，见下文）、海面气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种海洋生物（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物
+  - `#ocean-life`：2D Canvas 粒子层，包含水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥，见下文）、海面气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种海洋生物（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物；生物与水面景物的剪影取自开源图标库 [game-icons/icons](https://github.com/game-icons/icons)，在页面里离线着色合成（见文末「开源素材与许可」）
   - 初始水线：首次进入时落在画面中间偏上（距顶部约 37%–42%，每次刷新随机），上方留出完整天空；手机端首屏先展示天空与水上景物，大标题从水线下方开始
   - `#depthGauge`：右侧安静刻度尺式深度计，显示实时深度（0 → 10,935 m）与海层（透光带 / 暮光带 / 午夜带 / 深渊带 / 超深渊带）；移动端收成右下角一枚小读数
 - 顶部导航是一块悬浮的液态玻璃横条（`#nav-glass`，纯代码 WebGL 着色器）：沿边缘一圈细玻璃壁，外沿与内壁各有一道约 1px 错开的细色散亮线，底边有厚玻璃唇边的冷暖折射光，内部是缓慢流动的水光与斜向扫光，指针靠近时玻璃壁反光跟着移动；向下滚动时导航收起，向上滚动或回到顶部时滑回，键盘焦点进入导航时也会自动唤出
@@ -54,7 +54,7 @@
 - [JGSmith323/abyssal](https://github.com/JGSmith323/abyssal)：单文件实现，深度色阶插值、光柱指数衰减、海雪随滚动视差
 - [Lal1602/Pasang](https://github.com/Lal1602/Pasang)：深海分段与生物发光分层
 
-## 随机偶遇的海洋生物（纯 Canvas 手绘，无图片素材）
+## 随机偶遇的海洋生物（开源 SVG 剪影 + 运行时发光着色）
 
 下潜时按当前深度从可遇见的物种中随机抽取，同一深度有时遇得到、有时候什么都遇不到：
 
@@ -65,10 +65,10 @@
 | 海层 | 深度 | 可能遇见的生物 |
 | --- | --- | --- |
 | 透光带 | 0–200 m | 沙丁鱼群、蝠鲼、海龟、海月水母 |
-| 暮光带 | 200–1,000 m | 灯笼鱼群（腹侧发光器）、管水母（泳钟串 + 发光营养体）、吸血鬼乌贼（暗红斗篷 + 浅蓝眼点） |
-| 午夜带 | 1,000–4,000 m | 深海鮟鱇（暖金发光饵）、吞噬鳗（喉囊 + 飘带长尾）、环冠水母（冷光冠环）；2,100 m 起还有小飞象章鱼 |
-| 深渊带 | 4,000–6,000 m | 三脚架鱼（三根高跷鳍条 + 背部长丝）、小飞象章鱼 |
-| 超深渊带 | 6,000–10,935 m | 马里亚纳狮子鱼（半透明幽灵鱼 + 翼状胸鳍）、深渊幽灵水母、超深渊钩虾群 |
+| 暮光带 | 200–1,000 m | 灯笼鱼群（腹侧发光器）、管水母（卷曲触手群体 + 一串发光珠链）、吸血鬼乌贼（粉紫巨鳍乌贼剪影） |
+| 午夜带 | 1,000–4,000 m | 深海鮟鱇（暖金发光饵）、吞噬鳗（S 形长尾 + 尾端红点）、环冠水母（伞缘冷光冠环）；2,100 m 起还有小飞象章鱼 |
+| 深渊带 | 4,000–6,000 m | 三脚架鱼（身体下方三根支鳍）、小飞象章鱼 |
+| 超深渊带 | 6,000–10,935 m | 马里亚纳狮子鱼（淡紫粉尖鳍鱼剪影）、深渊幽灵水母（伞缘粉紫光冠）、超深渊钩虾群 |
 
 本轮新增的同类项目调研参考：
 
@@ -78,15 +78,53 @@
 
 ## 每次进站都不一样的海面（随机水面）
 
-每次打开页面都会重新抽取一组水面参数，纯 Canvas / WebGL 手写绘制，不使用任何图片素材：
+每次打开页面都会重新抽取一组水面参数；海面与海水由 Canvas / WebGL 实时合成，水上景物的剪影取自 game-icons/icons 并在运行时离线染色：
 
 - 水线高度：初始水线在画面中的位置每次随机（天空露出多或少），往下滚动时仍平滑升出画面
 - 天色与日位：太阳 / 天光的横向位置随机；约三分之一的进站是暖金黄昏色，其余是冷青白天
 - 水上景物（有时有、有时什么都没有）：按权重随机抽取 0–2 个（约 24% 什么也没有、42% 一个、34% 两个），分布在画面两侧的留白处，大小随可见天空高度自适应并避开顶部导航
-  - 冰山：三种轮廓，白青冰峰 + 半透明水下冰体 + 水线泡沫与碎冰
-  - 小帆船：奶白主帆与前帆、随波摇晃、缓慢漂移，舷窗透出暖光
-  - 小渔船：驾驶舱、烟囱青烟、桅顶小旗与吊灯
-  - 礁石灯塔：红白条纹塔身、守塔小屋、缓缓扫过的暖色光束
-  - 航标浮标：红白或绿白罐形浮标，信号灯闪烁，周围扩散水波
-  - 海鸥：偶尔有 1–3 只掠过水面上方
+  - 冰山（`delapouite/iceberg`）：把同一枚 SVG 按水线切成上下两层，水上是白青冰峰，水下是逐渐透明的冰体，另有小浮冰与碎冰，贴着水线有细浪
+  - 小帆船（`pierre-leducq/shooner-sailboat`）：奶白 / 暖金双桅帆船剪影，随波倾斜、缓慢漂移，带水下倒影与水线涟漪
+  - 小渔船（`delapouite/fishing-boat`）：驾驶室、桅杆与船底波浪线，白天冷青、黄昏暖橙，驾驶室一点暖灯
+  - 灯塔（`delapouite/lighthouse`）：塔身 + 光束，靠右时自动把光束转向画面中央，灯室有暖金呼吸光晕和倒影
+  - 航标浮标（`delapouite/buoy`）：暖橙红浮标塔，顶部信号灯闪光，带倒影与接触水纹
+  - 海鸥（`delapouite/seagull`）：1–3 只小海鸥浮在水面上随波轻晃、沿着水面缓慢漂移，带淡淡倒影
 - 调试钩子：控制台可用 `window.__oceanSurface.state()` 查看本次抽到的水面，或 `window.__oceanSurface.rebuild({ base, warm, sunX, spec: [{ kind, xf }] })` 强制指定场景
+
+## 开源素材与许可（生物 / 水面景物剪影）
+
+页面里的 15 种海洋生物与 6 类水面景物不再手绘，剪影全部来自 GitHub 开源图标库 **[game-icons/icons](https://github.com/game-icons/icons)**（约 1,382★，[license.txt](https://github.com/game-icons/icons/blob/master/license.txt) 为 **CC BY 3.0**，部分作者标注 CC0），作者为 **Lorc、Delapouite、Pierre Leducq**（<https://game-icons.net>）。感谢他们把这些图标开放出来。
+
+选型时也看过星标更多的图标 / emoji 库（2026-12 数据）：
+
+- [microsoft/fluentui-emoji](https://github.com/microsoft/fluentui-emoji)（约 10,327★，MIT）：3D emoji 有鱼、水母、章鱼、乌贼、虾、海龟、船、浮标、冰山等，但缺深海物种、灯塔、渔船，风格偏塑料玩具感，未采用
+- [twitter/twemoji](https://github.com/twitter/twemoji)（约 17,850★，MIT）、[googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji)（约 5,208★，OFL-1.1）、[hfg-gmuend/openmoji](https://github.com/hfg-gmuend/openmoji)（约 4,605★，CC-BY-SA-4.0）：覆盖不足，缺鮟鱇、吞噬鳗、管水母、吸血鬼乌贼等
+- [tabler/tabler-icons](https://github.com/tabler/tabler-icons)（约 23,077★，MIT）：通用线性图标为主，深海生物覆盖不足
+- **最终采用 [game-icons/icons](https://github.com/game-icons/icons)**：它是候选里唯一能把 15 种生物 + 冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥全部凑齐、且画风统一的库
+
+具体用到的原始文件与改动：
+
+| 页面元素 | 原始文件（game-icons/icons） | 作者 | 页面内的修改 |
+| --- | --- | --- | --- |
+| 沙丁鱼群 / 灯笼鱼群 | `delapouite/tropical-fish.svg` | Delapouite | 去掉底色、内联进 `ICON_SVG`、Canvas 渐变染色 + 模糊外发光；灯笼鱼另加腹侧发光器光点 |
+| 蝠鲼 | `delapouite/manta-ray.svg` | Delapouite | 同上，加扇翼形变 |
+| 海龟 | `delapouite/sea-turtle.svg` | Delapouite | 同上 |
+| 海月水母 | `delapouite/floating-tentacles.svg` | Delapouite | 同上 |
+| 环冠水母 | `delapouite/floating-tentacles.svg` | Delapouite | 同一剪影换粉红配色，另在伞缘程序化画一圈旋转的冷光冠环 |
+| 管水母 | `lorc/suckered-tentacle.svg` | Lorc | 染色 + 程序化拖出一串发光珠链 |
+| 吸血鬼乌贼 | `delapouite/giant-squid.svg` | Delapouite | 染色 + 呼吸式舒展 |
+| 深海鮟鱇 | `lorc/angler-fish.svg` | Lorc | 染色 + 程序化暖金发光饵与呼吸光晕 |
+| 吞噬鳗 | `delapouite/eel.svg` | Delapouite | 染色 + 尾端红色发光点 |
+| 小飞象章鱼 | `lorc/octopus.svg` | Lorc | 染色 + 程序化耳鳍 |
+| 三脚架鱼 | `delapouite/flatfish.svg` | Delapouite | 染色 + 腹下程序化三条支鳍 |
+| 马里亚纳狮子鱼 | `delapouite/tropical-fish.svg` | Delapouite | 染色为淡紫粉、横向拉长 |
+| 深渊幽灵水母 | `lorc/jellyfish.svg` | Lorc | 染色 + 程序化粉紫光冠环 |
+| 超深渊钩虾群 | `delapouite/shrimp.svg` | Delapouite | 染色 + 小群随机朝向与翻转 |
+| 冰山 | `delapouite/iceberg.svg` | Delapouite | 去掉图标自带的横向水线，把同一枚剪影按水线裁成水上 / 水下两层分别染色，加水下倒影与水线涟漪 |
+| 小帆船 | `pierre-leducq/shooner-sailboat.svg` | Pierre Leducq | 染色（冷青白天 / 暖金黄昏两套色板）+ 倒影 + 水纹 |
+| 小渔船 | `delapouite/fishing-boat.svg` | Delapouite | 同上，另加驾驶室暖灯 |
+| 灯塔 | `delapouite/lighthouse.svg` | Delapouite | 同上，另加灯室光晕；靠右时水平镜像让光束照向画面中央 |
+| 航标浮标 | `delapouite/buoy.svg` | Delapouite | 同上，另加闪烁信号灯光晕 |
+| 海鸥 | `delapouite/seagull.svg` | Delapouite | 染色，改为浮在水面随波轻晃的小海鸥，带倒影 |
+
+所有原件均未以位图形式分发：`index.html` 内联了去掉底色后的 SVG 路径字符串（`ICON_SVG`），页面加载时转成 `data:image/svg+xml` 图片，在离屏 Canvas 上作为 alpha 蒙版染色并生成精灵；整个着色、发光、倒影、耳鳍 / 支鳍 / 冠环 / 发光点等均为页面运行时纯代码合成，没有使用图片生成模型。
