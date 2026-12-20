@@ -85,8 +85,8 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 }
 .nav-wrap.nav-hidden{transform:translateY(calc(-100% - 14px));opacity:0;}
 .nav{
-  position:relative;max-width:1200px;margin:0 auto;height:52px;padding:0 20px;
-  display:flex;align-items:center;gap:22px;pointer-events:auto;
+  position:relative;max-width:1200px;margin:0 auto;height:52px;padding:0 18px;
+  display:flex;align-items:center;justify-content:space-evenly;gap:0;pointer-events:auto;
   overflow:hidden;isolation:isolate;border-radius:12px;
   background:rgba(8,22,26,.42);
   border:1px solid transparent;
@@ -98,24 +98,15 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 .nav.nav-plain #nav-glass{display:none;}
 .nav.nav-plain{background:rgba(8,22,26,.86);border-color:rgba(244,240,228,.14);}
 .no-webgl .nav{border-color:rgba(244,240,228,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 6px 22px rgba(0,0,0,.16);}
-.nav > .brand,.nav > .nav-links,.nav > .nav-cta{position:relative;z-index:2;}
-.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--on);flex:none;}
-.brand-seal{
-  width:24px;height:24px;border-radius:2px;flex:none;
-  display:inline-flex;align-items:center;justify-content:center;
-  background:var(--accent);color:#f8f3e7;
-  font-family:var(--serif);font-weight:800;font-size:14px;line-height:1;letter-spacing:0;
-}
-.brand-name{font-family:var(--sans);font-weight:600;font-size:15px;letter-spacing:.08em;white-space:nowrap;}
-.nav-links{display:flex;align-items:center;gap:22px;margin-left:auto;}
+/* 导航栏不再放品牌区：四个入口平铺占满整条导航（.nav-links / .nav-cta 用 display:contents 摊平为直接子项） */
+.nav-links,.nav-cta{display:contents;}
 .nav-links a,.nav-fav,.nav-text,.nav-mc{
-  position:relative;color:var(--on-2);text-decoration:none;font-family:var(--sans);font-size:13px;font-weight:400;letter-spacing:.02em;
-  padding:6px 0;border:0;background:none;cursor:pointer;white-space:nowrap;transition:color .2s;
+  position:relative;z-index:2;color:var(--on-2);text-decoration:none;font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:.04em;
+  padding:8px 10px;border:0;background:none;cursor:pointer;white-space:nowrap;transition:color .2s;
 }
 .nav-links a:hover,.nav-fav:hover,.nav-text:hover,.nav-mc:hover{color:var(--on);}
 .nav-fav i{font-style:normal;font-family:var(--mono);font-size:10px;margin-left:4px;color:var(--on-3);}
 .nav-fav i[hidden]{display:none;}
-.nav-cta{display:flex;align-items:center;gap:22px;flex:none;margin-left:2px;}
 .mc-grass{
   position:relative;width:14px;height:14px;flex:none;border-radius:2px;display:inline-block;overflow:hidden;
   background:linear-gradient(180deg,#86dc5e 0%,#62b947 36%,#8b5b37 36%,#6e4429 100%);
@@ -431,7 +422,6 @@ body.locked{overflow:hidden;}
 /* ---------- 响应式 ---------- */
 @media (max-width:1020px){
   .card{--glass-blur:16px;}
-  .nav-links{gap:18px;}
 }
 @media (max-width:900px){
   .grid{gap:26px 22px;}
@@ -439,10 +429,8 @@ body.locked{overflow:hidden;}
 }
 @media (max-width:760px){
   .nav-wrap{padding:8px 12px 0;}
-  .nav{height:48px;padding:0 14px;gap:10px;border-radius:12px;}
-  .brand-name{font-size:15px;letter-spacing:.08em;}
-  .nav-links,.nav-text{display:none;}
-  .nav-cta{margin-left:auto;gap:10px;}
+  .nav{height:48px;padding:0 8px;gap:0;border-radius:12px;}
+  .nav-links a,.nav-fav,.nav-text,.nav-mc{font-size:13px;padding:8px 4px;letter-spacing:.02em;}
   /* 手机端：首屏正中只放搜索框，整片海面留给背景 */
   .hero{padding:0 18px 56px;min-height:calc(100vh - 56px);}
   .search{padding:6px 18px 6px 20px;gap:11px;}
@@ -531,10 +519,6 @@ body.locked{overflow:hidden;}
 <div class="nav-wrap" id="navWrap">
   <nav class="nav" id="siteNav" aria-label="主导航">
     <canvas id="nav-glass" aria-hidden="true"></canvas>
-    <a class="brand" href="#top" aria-label="灵感棱镜 首页">
-      <span class="brand-seal" aria-hidden="true">棱</span>
-      <span class="brand-name">灵感棱镜</span>
-    </a>
     <div class="nav-links">
       <a href="#library">灵感库</a>
       <button class="nav-fav" id="navFav" type="button">我的收藏<i id="navFavCount" hidden></i></button>
