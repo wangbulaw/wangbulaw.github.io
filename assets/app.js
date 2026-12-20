@@ -373,11 +373,11 @@ function initNavGlass () {
 
 uniform vec2  u_res;
 uniform float u_time;
-uniform vec2  u_mouse;    // 指针在导航条内的位置（-1..1）
+uniform vec2  u_mouse;    // 保留接口（极简版不做指针光斑）
 uniform float u_hover;
 uniform float u_intro;
 uniform float u_radius;   // 内圆角半径（以导航条高度为 1）
-uniform float u_squircle; // 1 = CSS corner-shape: squircle（Apple 连续曲率圆角，n=4）
+uniform float u_squircle; // 1 = CSS corner-shape: squircle（连续曲率圆角，n=4）
 
 float sq(float x){ return x * x; }
 float hash21(vec2 p){
@@ -386,14 +386,13 @@ float hash21(vec2 p){
   return fract(p.x * p.y);
 }
 
-/* 与 CSS 同一形状的圆角距离场：sqn=0 圆形圆角，sqn=1 连续曲率圆角（n=4 超椭圆角） */
+/* 与 CSS 同一形状的圆角距离场：sqn=0 圆形圆角，sqn=1 n=4 超椭圆连续曲率圆角 */
 float sdGlass(vec2 p, vec2 b, float r, float sqn){
   r = max(min(r, min(b.x, b.y)), 0.0001);
   vec2 q = abs(p) - b + r;
   vec2 qp = max(q, 0.0);
   float e;
   if (sqn > 0.5) {
-    /* n=4 超椭圆：e = (x^4 + y^4)^(1/4)，用两次 sqrt 代替 pow，结果完全一致但更快 */
     float ax = qp.x * qp.x; ax *= ax;
     float ay = qp.y * qp.y; ay *= ay;
     e = sqrt(sqrt(ax + ay));
@@ -410,7 +409,6 @@ vec2 glassNormal(vec2 p, vec2 b, float r, float sqn){
   vec2 g;
   if (qp.x > 0.00001 || qp.y > 0.00001) {
     if (sqn > 0.5) {
-      /* 解析梯度：de/dx = x^3 / e^3（e 为 n=4 超椭圆范数），同样用乘法代替 pow */
       float ax = qp.x * qp.x; ax *= ax;
       float ay = qp.y * qp.y; ay *= ay;
       float e = sqrt(sqrt(ax + ay));
@@ -434,108 +432,45 @@ void main(){
   float px = 1.0 / H;
   float introE = smoothstep(0.0, 1.0, clamp(u_intro, 0.0, 1.0));
   float hover = clamp(u_hover, 0.0, 1.0);
-  float energy = 0.66 + 0.24 * hover;
+  float energy = 0.82 + 0.18 * hover;
 
   vec2 b = vec2(asp * 0.5, 0.5);
   float d = sdGlass(uv, b, u_radius, u_squircle);
   float edge = -d;                               /* 到外沿的内侧距离（>0 在条内） */
   vec2 nrm = glassNormal(uv, b, u_radius, u_squircle);
-
-  float RING = 0.105;                            /* 玻璃壁宽度 */
-  float rim = smoothstep(RING + 0.040, RING - 0.040, edge) * smoothstep(-0.008, 0.010, edge);
-  float bodyMask = smoothstep(0.0, 0.10, edge);
   float inside = smoothstep(-1.5 * px, 0.5 * px, edge);
-  float bottomness = smoothstep(0.20, -0.42, uv.y);   /* 底边为 1 */
-  float topness = smoothstep(-0.20, 0.42, uv.y);      /* 顶边为 1 */
+  float ex = max(edge, 0.0) / px;                /* 内缩了多少设备像素 */
 
-  vec2 pxp = vec2(u_mouse.x * asp * 0.5, u_mouse.y * 0.5);
-  float nearPtr = exp(-sq((uv.x - pxp.x) / 0.85) * 0.7 - sq((uv.y - pxp.y) / 0.42) * 0.7);
-
-  /* 环境光：主光左上、辅光右侧，光源角度缓慢摆动 → 高光沿轮廓游走 */
-  vec2 L1 = normalize(vec2(-0.50 + 0.18 * sin(t * 0.19), 0.86));
-  vec2 L2 = normalize(vec2(0.82, 0.26 - 0.12 * sin(t * 0.15 + 0.8)));
+  /* 极简光照：左上主光（角度只轻微呼吸）+ 很轻的横向游走，让亮边安静地停在迎光侧 */
+  vec2 L1 = normalize(vec2(-0.50 + 0.10 * sin(t * 0.14), 0.86));
   float nl1 = dot(nrm, L1);
   float key = pow(max(nl1, 0.0), 3.0);
-  float keyS = pow(max(nl1, 0.0), 14.0);
-  float fill = pow(max(dot(nrm, L2), 0.0), 4.0);
+  float keyS = pow(max(nl1, 0.0), 18.0);
   float opp = pow(max(dot(nrm, -L1), 0.0), 3.0);
-
-  /* 光池缓慢滑过整条横条：亮边随之移动 */
-  float travX = 0.34 * asp * sin(t * 0.23);
-  float trav = 0.42 + 0.58 * exp(-sq((uv.x - travX) / (0.40 * asp)));
+  float travX = 0.26 * asp * sin(t * 0.16);
+  float trav = 0.72 + 0.28 * exp(-sq((uv.x - travX) / (0.44 * asp)));
   float keyLit = key * trav;
-  float ptrBoost = 1.0 + 0.65 * nearPtr * hover;
-  float ex = max(edge, 0.0) / px;
 
-  /* 一、沿玻璃壁缓慢流动的宽光束 */
-  float flow = 0.5 + 0.5 * sin(uv.x * 1.55 - t * 0.28 + 0.55 * sin(uv.y * 3.2 + t * 0.22));
-  float flow2 = 0.5 + 0.5 * sin(uv.x * 0.72 + t * 0.13 - uv.y * 1.6 + 1.9);
-  float band = smoothstep(0.52, 1.0, flow) * (0.62 + 0.38 * flow2);
-  float hueMix = smoothstep(-0.42, 0.42, uv.y + 0.30 * sin(uv.x * 1.15 - t * 0.18));
-  vec3 bandCol = mix(vec3(0.56, 0.70, 0.72), vec3(0.86, 0.82, 0.74), hueMix);
-  vec3 L = bandCol * band * (0.07 + 0.05 * hover + 0.05 * nearPtr * hover) * rim;
+  /* 一、1px 单层中性白轮廓线：不拆 RGB、不叠内壁第二条线 */
+  vec3 rimCol = vec3(0.94, 0.98, 1.0);
+  float rim = exp(-sq((ex - 0.9) / 0.85)) * smoothstep(-0.5, 0.6, ex);
+  vec3 L = rimCol * rim * (0.07 + 0.58 * keyLit + 0.14 * keyS + 0.10 * opp) * energy;
 
-  /* 二、玻璃内部很淡的流动水光 */
-  float wash = 0.5 + 0.5 * sin(uv.x * 2.1 - t * 0.17 + uv.y * 2.4 + 0.8);
-  float wash2 = 0.5 + 0.5 * sin(uv.x * 0.9 + t * 0.11 - uv.y * 1.7 + 2.2);
-  L += mix(vec3(0.36, 0.52, 0.52), vec3(0.58, 0.52, 0.40), hueMix)
-       * pow(wash * wash2, 2.2) * (0.020 + 0.014 * hover) * bodyMask;
+  /* 二、迎光侧薄薄一层内沿提亮 */
+  float lift = exp(-sq((ex - 2.6) / 2.2)) * smoothstep(0.0, 1.2, ex);
+  L += vec3(0.95, 0.98, 1.0) * lift * (0.014 + 0.075 * keyLit + 0.03 * keyS) * energy;
 
-  /* 三、轮廓发丝线（1px 内的色散）：只亮在迎光侧 */
-  vec3 hair = vec3(
-    exp(-sq((ex + 0.50 - 1.40) / 1.05)),
-    exp(-sq((ex - 1.40) / 1.05)),
-    exp(-sq((ex - 0.50 - 1.40) / 1.05)));
-  hair *= smoothstep(-0.6, 0.6, ex);
-  L += hair * vec3(0.985, 0.995, 1.0)
-       * (0.085 + 0.82 * keyLit + 0.16 * keyS + 0.24 * fill) * energy * ptrBoost;
-
-  /* 四、主镜面高光带：迎光侧一条有厚度的亮带 */
-  float specBand = exp(-sq((ex - 4.2) / 3.2)) * smoothstep(0.0, 1.5, ex);
-  L += vec3(0.97, 0.99, 1.0) * specBand
-       * (0.032 + 0.32 * keyLit + 0.08 * fill + 0.07 * keyS) * energy * ptrBoost;
-
-  /* 五、内壁反射：底边厚玻璃唇边 + 对侧暖色内反射 */
-  float innerLine = exp(-sq((ex - 9.0) / 3.4));
-  vec3 menCol = mix(vec3(0.78, 0.90, 1.0), vec3(1.0, 0.94, 0.84), clamp(0.5 + 0.5 * nrm.x + 0.12 * nrm.y, 0.0, 1.0));
-  L += menCol * innerLine * (0.028 + 0.08 * keyLit + 0.15 * opp + 0.06 * fill + 0.06 * bottomness) * energy;
-
-  /* 六、贴壁光晕 + 整块玻璃内部的宽光：交互时整体亮起来 */
-  float rimGlow = smoothstep(RING + 0.11, RING - 0.02, edge);
-  float halo = exp(-max(edge, 0.0) / 0.11) * smoothstep(-0.008, 0.018, edge) * rimGlow;
-  float wide = exp(-max(edge, 0.0) / 0.26) * smoothstep(0.0, 0.04, edge) * rimGlow;
-  vec3 haloCol = mix(vec3(0.80, 0.92, 1.0), vec3(1.0, 0.96, 0.90), clamp(0.5 + 0.5 * nrm.x, 0.0, 1.0));
-  L += haloCol * halo * (0.042 + 0.16 * keyLit + 0.07 * fill + 0.04 * opp) * energy * ptrBoost;
-  L += mix(vec3(0.74, 0.87, 0.94), vec3(0.92, 0.90, 0.84), hueMix) * wide
-       * (0.014 + 0.024 * keyLit + 0.022 * hover + 0.024 * nearPtr * hover);
-
-  /* 七、顶部窗光：贴着上沿的一抹细长高光，跟着光池移动 */
-  float topGloss = exp(-sq((ex - 3.4) / 2.6)) * smoothstep(-0.2, 0.55, nrm.y) * (0.45 + 0.55 * trav);
-  L += vec3(0.95, 0.98, 1.0) * topGloss * (0.055 + 0.13 * key + 0.055 * hover);
-
-  /* 八、常驻的斜向玻璃反光 */
-  vec2 sdir = normalize(vec2(0.86, 0.51));
-  float sc = dot(uv, sdir);
-  float sheenPos = mod(t * 0.030, 2.4) - 1.2;
-  float sheen = exp(-sq((sc - sheenPos) / 0.17));
-  L += vec3(0.86, 0.92, 0.94) * sheen * (0.022 + 0.013 * hover) * bodyMask;
-
-  /* 九、底部唇边的一层冷暖折射光 */
-  float lip = exp(-sq((uv.y + 0.445) / 0.034)) * smoothstep(0.012, 0.06, edge);
-  L += mix(vec3(0.68, 0.83, 0.90), vec3(0.94, 0.88, 0.76), 0.5 + 0.5 * sin(uv.x * 1.3 - t * 0.22))
-       * lip * (0.042 + 0.036 * hover);
-
-  /* 十、指针附近的玻璃壁反光 + 柔光 */
-  L += vec3(0.92, 0.95, 0.96) * nearPtr * (0.10 + 0.12 * hover) * (rim + 0.6 * halo);
-  L += vec3(0.76, 0.90, 0.95) * nearPtr * hover * 0.05 * bodyMask;
+  /* 三、唯一一层贴壁柔光，只在悬停时略微增强 */
+  float halo = exp(-max(edge, 0.0) / 0.085) * smoothstep(-0.004, 0.012, edge);
+  vec3 haloCol = mix(vec3(0.78, 0.89, 0.96), vec3(0.98, 0.98, 0.95), clamp(0.5 + 0.5 * nrm.x, 0.0, 1.0));
+  L += haloCol * halo * (0.018 + 0.07 * keyLit + 0.025 * hover) * energy;
 
   L *= inside * introE;
 
-  /* 细颗粒只落在有高光的地方 */
   float frame = floor(t * 12.0);
-  float grain = (hash21(frag + vec2(frame * 7.31, frame * 3.17)) - 0.5) * 0.014;
+  float grain = (hash21(frag + vec2(frame * 7.31, frame * 3.17)) - 0.5) * 0.010;
   float a = clamp(max(L.r, max(L.g, L.b)), 0.0, 1.0);
-  L *= 1.0 + grain * step(0.015, a);
+  L *= 1.0 + grain * step(0.02, a);
   gl_FragColor = vec4(max(L, 0.0), a);
 }`;
 
@@ -2960,6 +2895,7 @@ function initOceanDive () {
 
   function updateFavUI () {
     navFavCount.textContent = favs.length;
+    navFavCount.hidden = favs.length === 0;
     favToggle.setAttribute('aria-pressed', state.favOnly ? 'true' : 'false');
     favToggle.textContent = (state.favOnly ? '♥' : '♡') + ' 只看收藏';
     grid.querySelectorAll('.fav-btn').forEach(function (b) {

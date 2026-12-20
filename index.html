@@ -85,59 +85,37 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 }
 .nav-wrap.nav-hidden{transform:translateY(calc(-100% - 14px));opacity:0;}
 .nav{
-  position:relative;max-width:1200px;margin:0 auto;height:58px;padding:0 18px;
+  position:relative;max-width:1200px;margin:0 auto;height:52px;padding:0 20px;
   display:flex;align-items:center;gap:22px;pointer-events:auto;
-  overflow:hidden;isolation:isolate;border-radius:14px;
-  background:
-    radial-gradient(90% 140% at 14% 0%, rgba(255,255,255,.15), transparent 55%),
-    linear-gradient(180deg, rgba(12,32,36,.52), rgba(7,22,26,.46) 52%, rgba(10,27,31,.52));
-  border:1px solid rgba(244,240,228,.14);
-  -webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,255,255,.06), 0 12px 34px rgba(0,0,0,.28), 0 0 30px -8px rgba(150,206,210,.16);
-  transition:border-color .3s, box-shadow .3s, background .3s;
+  overflow:hidden;isolation:isolate;border-radius:12px;
+  background:rgba(8,22,26,.42);
+  border:1px solid transparent;
+  -webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%);
+  box-shadow:0 6px 22px rgba(0,0,0,.16);
+  transition:background .3s, box-shadow .3s;
 }
-.nav:hover{
-  border-color:rgba(244,240,228,.24);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.08), 0 14px 38px rgba(0,0,0,.32), 0 0 40px -6px rgba(170,220,222,.26);
-}
+.nav:hover{background:rgba(8,22,26,.50);box-shadow:0 8px 26px rgba(0,0,0,.20);}
 .nav.nav-plain #nav-glass{display:none;}
-.nav.nav-plain{
-  background:linear-gradient(180deg, rgba(12,32,36,.92), rgba(7,22,26,.88));
-  border-color:rgba(244,240,228,.30);
-}
+.nav.nav-plain{background:rgba(8,22,26,.86);border-color:rgba(244,240,228,.14);}
+.no-webgl .nav{border-color:rgba(244,240,228,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 6px 22px rgba(0,0,0,.16);}
 .nav > .brand,.nav > .nav-links,.nav > .nav-cta{position:relative;z-index:2;}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--on);flex:none;}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--on);flex:none;}
 .brand-seal{
-  width:28px;height:28px;border-radius:3px;flex:none;
+  width:24px;height:24px;border-radius:2px;flex:none;
   display:inline-flex;align-items:center;justify-content:center;
   background:var(--accent);color:#f8f3e7;
-  font-family:var(--serif);font-weight:900;font-size:17px;line-height:1;letter-spacing:0;
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+  font-family:var(--serif);font-weight:800;font-size:14px;line-height:1;letter-spacing:0;
 }
-.brand-name{font-family:var(--serif);font-weight:700;font-size:18px;letter-spacing:.10em;white-space:nowrap;}
-.brand-en{font-family:var(--mono);font-weight:400;font-size:10px;line-height:1;letter-spacing:.12em;color:var(--on-3);padding-top:2px;white-space:nowrap;}
-.nav-links{display:flex;align-items:center;gap:24px;margin-left:auto;}
-.nav-links a,.nav-fav,.nav-text{
-  position:relative;color:var(--on-2);text-decoration:none;font-size:13.5px;letter-spacing:.02em;
+.brand-name{font-family:var(--sans);font-weight:600;font-size:15px;letter-spacing:.08em;white-space:nowrap;}
+.nav-links{display:flex;align-items:center;gap:22px;margin-left:auto;}
+.nav-links a,.nav-fav,.nav-text,.nav-mc{
+  position:relative;color:var(--on-2);text-decoration:none;font-family:var(--sans);font-size:13px;font-weight:400;letter-spacing:.02em;
   padding:6px 0;border:0;background:none;cursor:pointer;white-space:nowrap;transition:color .2s;
 }
-.nav-links a::after,.nav-fav::after,.nav-text::after{
-  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:currentColor;
-  transform:scaleX(0);transform-origin:left;transition:transform .28s var(--ease);
-}
-.nav-links a:hover,.nav-fav:hover,.nav-text:hover{color:var(--on);}
-.nav-links a:hover::after,.nav-fav:hover::after,.nav-text:hover::after{transform:scaleX(1);}
-.nav-fav i{font-style:normal;font-family:var(--mono);font-size:10px;display:inline-block;min-width:16px;text-align:center;margin-left:3px;color:var(--on-3);}
-.nav-cta{display:flex;align-items:center;gap:18px;flex:none;margin-left:2px;}
-.nav-mc{
-  display:inline-flex;align-items:center;gap:7px;padding:7px 11px;
-  border:1px solid rgba(244,240,228,.34);border-radius:3px;
-  text-decoration:none;color:var(--on);font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.04em;line-height:1;
-  white-space:nowrap;transition:background .2s,color .2s,border-color .2s;
-}
-.nav-mc:hover{background:var(--on);color:var(--ink);border-color:var(--on);}
-.nav-mc .mc-tag{font-size:9.5px;color:var(--on-3);margin-left:1px;}
-.nav-mc:hover .mc-tag{color:var(--ink-3);}
+.nav-links a:hover,.nav-fav:hover,.nav-text:hover,.nav-mc:hover{color:var(--on);}
+.nav-fav i{font-style:normal;font-family:var(--mono);font-size:10px;margin-left:4px;color:var(--on-3);}
+.nav-fav i[hidden]{display:none;}
+.nav-cta{display:flex;align-items:center;gap:22px;flex:none;margin-left:2px;}
 .mc-grass{
   position:relative;width:14px;height:14px;flex:none;border-radius:2px;display:inline-block;overflow:hidden;
   background:linear-gradient(180deg,#86dc5e 0%,#62b947 36%,#8b5b37 36%,#6e4429 100%);
@@ -494,9 +472,9 @@ body.locked{overflow:hidden;}
 }
 @media (max-width:760px){
   .nav-wrap{padding:8px 12px 0;}
-  .nav{height:54px;padding:0 12px;gap:10px;border-radius:12px;}
-  .brand-name{font-size:16.5px;letter-spacing:.08em;}
-  .brand-en,.nav-links,.nav-text{display:none;}
+  .nav{height:48px;padding:0 14px;gap:10px;border-radius:12px;}
+  .brand-name{font-size:15px;letter-spacing:.08em;}
+  .nav-links,.nav-text{display:none;}
   .nav-cta{margin-left:auto;gap:10px;}
   /* 手机端水线在画面约 38%–41% 处：首屏先留出整片天空与水上景物，标题从水线下方开始 */
   .hero{padding:calc(36vh - 30px) 18px 44px;}
@@ -538,7 +516,7 @@ body.locked{overflow:hidden;}
    半径按「同等视觉圆角深度」补偿（约 1.84×）；着色器的圆角距离场同步读取这里的半径与形状。
    不支持时保持普通 border-radius 圆角，着色器自动退回 n=2 的圆形圆角距离场。 */
 @supports (corner-shape: squircle){
-  .nav{corner-shape:squircle;border-radius:24px;}
+  .nav{corner-shape:squircle;border-radius:20px;}
   .search{corner-shape:squircle;border-radius:20px;}
   .card{corner-shape:squircle;border-radius:28px;}
   .card-glass{corner-shape:inherit;}
@@ -567,17 +545,14 @@ body.locked{overflow:hidden;}
     <a class="brand" href="#top" aria-label="灵感棱镜 首页">
       <span class="brand-seal" aria-hidden="true">棱</span>
       <span class="brand-name">灵感棱镜</span>
-      <span class="brand-en" aria-hidden="true">INSPRISM</span>
     </a>
     <div class="nav-links">
       <a href="#library">灵感库</a>
-      <button class="nav-fav" id="navFav" type="button">我的收藏 <i id="navFavCount">0</i></button>
+      <button class="nav-fav" id="navFav" type="button">我的收藏<i id="navFavCount" hidden></i></button>
     </div>
     <div class="nav-cta">
-      <button class="nav-text" id="navRandom" type="button">随便看一张</button>
-      <a class="nav-mc" id="navMc" href="mc/" aria-label="启动 Minecraft 26.4 单人版">
-        <span class="mc-grass" aria-hidden="true"></span>MC<span class="mc-tag">26.4</span>
-      </a>
+      <button class="nav-text" id="navRandom" type="button">随机</button>
+      <a class="nav-mc" id="navMc" href="mc/" aria-label="启动 Minecraft 26.4 单人版">MC</a>
     </div>
   </nav>
 </div>
