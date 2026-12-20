@@ -7,9 +7,9 @@
   - `#ocean-bg`：WebGL 片元着色器，按深度插值水色、光柱随深度衰减、深海雾状暗流
   - `#ocean-life`：2D Canvas 粒子层，包含水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥，见下文）、海面气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种海洋生物（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物；生物与水面景物的剪影取自开源图标库 [game-icons/icons](https://github.com/game-icons/icons)，在页面里离线着色合成（见文末「开源素材与许可」）
   - 初始水线：首次进入时落在画面中间偏上（距顶部约 37%–42%，每次刷新随机），上方留出完整天空；手机端首屏先展示天空与水上景物，大标题从水线下方开始
-- 顶部导航是一块悬浮的液态玻璃横条（`#nav-glass`，纯代码 WebGL 着色器）：沿边缘一圈细玻璃壁，外沿与内壁各有一道约 1px 错开的细色散亮线，底边有厚玻璃唇边的冷暖折射光，内部是缓慢流动的水光与斜向扫光，指针靠近时玻璃壁反光跟着移动；向下滚动时导航收起，向上滚动或回到顶部时滑回，键盘焦点进入导航时也会自动唤出
-- 顶部搜索框的外框是一圈 WebGL 片元着色器实时合成的圆角液态玻璃：沿着边缘一圈细玻璃壁，冷暖光束缓慢流转，外沿与内壁各有一道极细的色散亮线，中间输入区保持干净的深墨色（纯代码，无图片素材）
-- 每张卡片也是一块纯代码合成的液态玻璃：清透玻璃片 + 细色散边、顶部窗光、缓慢扫光与斜向窗光；悬停时柔光跟着指针移动，点击时荡开一圈涟漪
+- 顶部导航是一块悬浮的液态玻璃横条（`#nav-glass`，纯代码 WebGL 着色器）：与搜索框、卡片统一使用 Apple 式连续曲率圆角（`corner-shape: squircle`）；左上主光与右侧辅光按圆角解析法线滑移，形成一条有厚度的镜面高光带和极细的色散发丝线，贴着轮廓向内扩散冷白 / 暖白光晕，底边保留厚玻璃唇边的冷暖折射光，内部是缓慢流动的水光与斜向扫光；指针靠近时玻璃壁反光与光晕增强；向下滚动时导航收起，向上滚动或回到顶部时滑回，键盘焦点进入导航时也会自动唤出
+- 顶部搜索框的外框是一圈 WebGL 片元着色器实时合成的连续圆角液态玻璃：光晕收敛在外框玻璃壁内（不往输入区漏光），主光 / 辅光在轮廓上缓慢游走，外沿是镜面高光带 + 1px 级微弱棱镜彩边，内壁有一圈冷白到暖白的反射光；中间输入区保持干净的深墨色（纯代码，无图片素材）
+- 每张卡片也是一块纯代码合成的液态玻璃：着色器直接读取 CSS 计算出的圆角半径与 `corner-shape`，用同一套连续圆角距离场画轮廓，光晕、镜面高光带和内壁反射都严丝合缝地贴着真实裁剪边缘；左上角偏冷、右上角偏暖的角部光，配顶部窗光、缓慢扫光与斜向窗光；悬停时柔光跟着指针移动，点击时荡开一圈涟漪
 - 卡片墙是浅浅的 3D 球面：卡片居中排在一颗大球正面，JS 按每张卡片离球心的距离写入水平 / 垂直小偏角（最大 9° / 4.5°）与沿球面的后退量，卡片越多整体仍只是一段小弧面；悬停时卡片朝观众微微浮起
 - 字体系统（3 套字体分工）：`Noto Serif SC` 宋体用于主标题、分区标题、卡片与弹层标题、品牌字标与关于区标题；`Noto Sans SC` 用于导航、按钮、正文与说明文字；`IBM Plex Mono` 等宽字用于编号、深度数字、计数与小型标记
 - 交互：搜索框悬停时外框上靠近指针的一段变亮，聚焦时整圈外框变亮，点击时从落点沿外框荡开一圈涟漪；卡片悬停时柔光随指针移动，点击时荡开一圈涟漪并通过搜索框回应
@@ -33,6 +33,26 @@
 - **组件**：导航与搜索框、卡片统一为克制的纯代码液态玻璃（不做发光胶囊），并加入下滑收起、上滑滑回；分类 chips 从玻璃胶囊改为文字下划线标签；关于区从三张等高玻璃卡改为一张暖白手记纸页上的三栏；详情弹层也改为可读的暖白纸页
 - **背景与动效**：粒子数量与亮度减半，去掉「星空感」；WebGL 海面去掉高饱和青蓝；卡片着色器去掉满屏焦散网纹，只留细色散边、柔和扫光与克制水光
 - **文案**：减少隐喻堆叠和技术自夸，改成具体、克制的说明；关于区技术实现压缩成一段
+
+## 液态玻璃的光晕与 Apple 连续圆角（本轮重做）
+
+针对「光晕不够好」，先查了 Apple 官方对 Liquid Glass 的说明，再对照 GitHub 上高星标的 Web 液态玻璃实现重写了导航、搜索框外框与卡片三套着色器（全部纯手写 GLSL，只借鉴设计思路，未复制源码、未引入新的运行时库）：
+
+- **Apple 官方设计依据**
+  - WWDC25 [Meet Liquid Glass（Session 219）](https://developer.apple.com/videos/play/wwdc2025/219/)：Liquid Glass 由高光（highlights）、阴影、折射（lensing）与交互内发光分层组成；高光会随交互或设备移动沿材质轮廓游走，从而勾出轮廓（lights travel around the material, defining its silhouette）；触摸时玻璃从内部亮起；形状要嵌入硬件的连续圆角（concentricity）
+  - WWDC25 [Platforms State of the Union（Session 102）](https://developer.apple.com/videos/play/wwdc2025/102/) 与 [HIG · App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons/)：specular highlights、refraction、translucency 与同心圆角
+  - CSS 连续圆角：[WebKit · WebKit Features in Safari 27.3](https://webkit.org/blog/18661/webkit-features-for-safari-27-3/)、[MDN / caniuse · corner-shape](https://caniuse.com/mdn-css_properties_corner-shape_squircle)、[squircle.js 博客](https://squircle.js.org/blog/squircles-in-css)：`corner-shape: squircle` 即 superellipse(2)，角部曲线为 n=4 的超椭圆（`|x|⁴+|y|⁴=1`），同等视觉圆角深度约为普通圆角的 1.84 倍
+- **GitHub 同类项目参考（只作思路与参数对照）**
+  - [Oliverrr2424/webgl-apple-liquid-glass](https://github.com/Oliverrr2424/webgl-apple-liquid-glass)（MIT）：squircle SDF → Fresnel 边缘、meniscus rim、key highlight 与 hair highlight 的分层
+  - [AndrewPrifer/liquid-dom](https://github.com/AndrewPrifer/liquid-dom)（约 2,624★，MIT）：超椭圆距离场、法线梯度、按屏幕导数缩放的 rim 带宽与 rim specular
+  - [iyinchao/liquid-glass-studio](https://github.com/iyinchao/liquid-glass-studio)（约 904★，MIT）：连续圆角 SDF 与 Apple Liquid Glass UI 的分层光照
+  - [0kzh/glisse](https://github.com/0kzh/glisse)（约 2,579★，MIT）、[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)（约 7,343★，MIT）、[rdev/liquid-glass-react](https://github.com/rdev/liquid-glass-react)（约 6,976★）、[dashersw/liquid-glass-js](https://github.com/dashersw/liquid-glass-js)（约 2,018★，MIT）、[shuding/liquid-glass](https://github.com/shuding/liquid-glass)（约 1,256★）等作为折射 / 高光分层的对照
+- **本轮实现要点**
+  - **连续圆角与着色器同步**：`@supports (corner-shape: squircle)` 时导航 / 搜索框 / 卡片分别为 24 / 22 / 28px squircle（卡片内媒体 18px 同心圆角），不支持时退回普通圆角；JS 从 `getComputedStyle` 读取实际内圆角半径与 `CSS.supports('corner-shape','squircle')`，通过 `u_radius` / `u_squircle` 传给着色器。`sdGlass()` 与解析法线 `glassNormal()` 在 `sqn=1` 时用 n=4 超椭圆范数（两次 `sqrt` 代替 `pow`，性能更好），`sqn=0` 时退回圆形圆角
+  - **光沿轮廓游走**：根据连续圆角距离场的解析法线，左上主光与右侧辅光随法线连续旋转；横向缓慢移动的光池再对主光加权，使亮边在轮廓上滑动
+  - **边缘光学分层**（由外到内）：1px 级微弱色散发丝线（R/G/B 仅错开 ±0.45～0.5 设备像素，避免廉价彩虹边）→ 迎光侧有厚度的镜面高光带 → 冷白 / 暖白内壁反射 → 贴壁光晕与宽幅内发光；光晕全部收敛在各自玻璃壁内（搜索框不再往输入区漏光，卡片不再被 CSS 圆角裁掉高光）
+  - **交互内发光**：悬停 / 聚焦 / 指针靠近时增强对应区域的光晕与镜面高光，点击保持原有涟漪；卡片保留指针柔光、顶部窗光、扫光与各卡片自身的冷暖色调
+- **浏览器支持与回退**：`corner-shape` 支持 Chrome / Edge 139+、Safari 27.3+、Firefox 165+（约 72.8%）；不支持的浏览器保持普通 `border-radius`，着色器自动退回 n=2 圆形圆角距离场，WebGL 不可用时卡片退回 1px 亮边
 
 ## 性能优化（参考 GitHub 开源项目）
 
