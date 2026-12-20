@@ -2,7 +2,7 @@
 
 把好设计拆开，看看它为什么好。—— 一个帮助寻找创意的灵感库站点，视觉上做成一本「深海科考手记 / 编辑部档案」。
 
-- 纯静态单页站点（`index.html` 内联 CSS/JS），部署在 GitHub Pages：<https://wangbulaw.github.io/>
+- 纯静态单页站点（`index.html` 内联 CSS、`assets/app.js` 承载脚本与内联 SVG 图标、字体自托管在 `assets/fonts/`），部署在 GitHub Pages：<https://wangbulaw.github.io/>
 - 深海背景（纯代码实时合成，无图片素材）：页面顶部是海面的天光、波光焦散与光柱，向下滚动即一路下潜到 10,935 m 的超深渊带，海水由灰青渐变为墨黑
   - `#ocean-bg`：WebGL 片元着色器，按深度插值水色、光柱随深度衰减、深海雾状暗流
   - `#ocean-life`：2D Canvas 粒子层，包含水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥，见下文）、海面气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种海洋生物（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物；生物与水面景物的剪影取自开源图标库 [game-icons/icons](https://github.com/game-icons/icons)，在页面里离线着色合成（见文末「开源素材与许可」）
@@ -15,7 +15,7 @@
 - 字体系统（3 套字体分工）：`Noto Serif SC` 宋体用于主标题、分区标题、卡片与弹层标题、品牌字标与关于区标题；`Noto Sans SC` 用于导航、按钮、正文与说明文字；`IBM Plex Mono` 等宽字用于编号、深度数字、计数与小型标记
 - 交互：搜索框悬停时外框上靠近指针的一段变亮，聚焦时整圈外框变亮，点击时从落点沿外框荡开一圈涟漪；卡片悬停时柔光随指针移动，点击时荡开一圈涟漪并通过搜索框回应
 - 灵感库目前只收录一张真实作品卡片《吉羊·如意》，网格末尾的空白 ＋ 卡片是留给下一张灵感的位置
-- 添加新卡片：把素材放进 `assets/`，在 `index.html` 的 `INSPIRATIONS` 数组里按现有格式补一条记录即可
+- 添加新卡片：把素材放进 `assets/`，在 `assets/app.js` 的 `INSPIRATIONS` 数组里按现有格式补一条记录即可
 
 ## 反 AI 感设计（参考高星标开源规则）
 
@@ -34,6 +34,26 @@
 - **组件**：导航与搜索框、卡片统一为克制的纯代码液态玻璃（不做发光胶囊），并加入下滑收起、上滑滑回；分类 chips 从玻璃胶囊改为文字下划线标签；深度计从发光 HUD 改为细线刻度尺；关于区从三张等高玻璃卡改为一张暖白手记纸页上的三栏；详情弹层也改为可读的暖白纸页
 - **背景与动效**：粒子数量与亮度减半，去掉「星空感」；WebGL 海面去掉高饱和青蓝；卡片着色器去掉满屏焦散网纹，只留细色散边、柔和扫光与克制水光
 - **文案**：减少隐喻堆叠和技术自夸，改成具体、克制的说明；关于区技术实现压缩成一段
+
+## 性能优化（参考 GitHub 开源项目）
+
+为了让首屏更快出现、滚动与动效更稳，调研并借鉴了 GitHub 上的字体分包与 Web 性能项目：
+
+- [KonghaYao/cn-font-split](https://github.com/KonghaYao/cn-font-split)（约 1,273★，中文网字计划字体分包器）：中文字体按字符集拆分、`unicode-range` 按需加载的思路
+- [fontsource/fontsource](https://github.com/fontsource/fontsource)（约 6,345★）：自托管开源字体分发包；`IBM Plex Mono` 400 / 500 直接采用其 latin 子集 woff2
+- [fonttools/fonttools](https://github.com/fonttools/fonttools)：把 `Noto Sans SC` / `Noto Serif SC` 可变字体按本站实际用到的 864 个字符裁剪为单文件 woff2（保留 100–900 / 200–900 全字重可变轴，`--desubroutinize --no-hinting`）
+- [davidsonfellipe/awesome-wpo](https://github.com/davidsonfellipe/awesome-wpo)（约 9,240★）：Web 性能优化清单，用于对照检查关键渲染路径项
+
+具体做了这些改动：
+
+- **自托管字体、去掉阻塞渲染的外链样式**：此前 `<head>` 里阻塞渲染的字体 CSS 用 Chrome UA 请求约 673 KB（616 个 `@font-face` 分片）并指向第三方 CDN；现在 `Noto Serif SC`（330 KB）+ `Noto Sans SC`（251 KB）+ `IBM Plex Mono` 400/500（各约 15 KB）全部本地托管，`@font-face` 内联进 `<head>`，两套中文字体 `preload`，`font-display: swap` 先显示系统字体再切换，外链请求降为 0
+- **拆分脚本并延后执行**：内联的 163 KB 脚本移到 `assets/app.js`，`<link rel="preload" as="script">` + `<script defer>`，HTML 从约 200 KB 降到约 42 KB，首屏解析不再被脚本阻塞
+- **视觉层延后到首屏绘制之后启动**：`bootVisuals()` 用两次 `requestAnimationFrame` + `requestIdleCallback`（带 1.5 s 兜底）再编译 WebGL 着色器、构建生物精灵并启动海面 / 玻璃循环，先让标题与正文完成首帧绘制
+- **自适应画质与按需渲染**：海面着色器根据真实帧间隔每 40 帧调整一次 `renderScale`（0.62–1.0），首帧开始即监控；海面与 2D 粒子层初始 DPR 上限由 2 降到 1.5，并分别封顶 240 万像素；搜索框 / 导航 / 卡片玻璃 DPR 上限同样为 1.5；搜索框与导航玻璃在离屏（`IntersectionObserver`）、导航收起或标签页隐藏时完全跳过着色器绘制；卡片玻璃在后台标签页暂停
+- **减少每帧布局读取与样式写入**：滚动高度改为缓存值（`ResizeObserver` 触发更新），不再每帧读 `document.scrollHeight`；深度计圆点位置只在变化时写 `style.top`
+- **压缩封面图**：`assets/jiyang-cover.jpg` 1988×1491 / 306 KB 生成为 `assets/jiyang-cover-opt.jpg` 900×675 / 85 KB（约 −72%），并加 `loading="lazy" decoding="async" fetchpriority="low"`
+
+本机无头 Chrome 实测（1600×900，本地 HTTP，修改前后同一环境）：FCP 1,368 ms → 684 ms；DOMContentLoaded 1,610 ms → 89 ms；`load` 1,716 ms → 109 ms；首屏阻塞的外部样式请求由 1 个（673 KB CSS）降为 0；DPR=2 时海面 / 粒子画布由 3200×1800 降到 2066×1162，rAF 中位帧间隔保持 16.7 ms。注：GitHub Pages 本身的 TTFB 受网络线路影响，无法通过前端代码改变。
 
 ## 站内 MC 专区（Minecraft 26.4 单人版）
 
@@ -127,4 +147,4 @@
 | 航标浮标 | `delapouite/buoy.svg` | Delapouite | 同上，另加闪烁信号灯光晕 |
 | 海鸥 | `delapouite/seagull.svg` | Delapouite | 染色，改为浮在水面随波轻晃的小海鸥，带倒影 |
 
-所有原件均未以位图形式分发：`index.html` 内联了去掉底色后的 SVG 路径字符串（`ICON_SVG`），页面加载时转成 `data:image/svg+xml` 图片，在离屏 Canvas 上作为 alpha 蒙版染色并生成精灵；整个着色、发光、倒影、耳鳍 / 支鳍 / 冠环 / 发光点等均为页面运行时纯代码合成，没有使用图片生成模型。
+所有原件均未以位图形式分发：`assets/app.js` 内联了去掉底色后的 SVG 路径字符串（`ICON_SVG`），页面加载时转成 `data:image/svg+xml` 图片，在离屏 Canvas 上作为 alpha 蒙版染色并生成精灵；整个着色、发光、倒影、耳鳍 / 支鳍 / 冠环 / 发光点等均为页面运行时纯代码合成，没有使用图片生成模型。
