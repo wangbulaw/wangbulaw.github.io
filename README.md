@@ -1,22 +1,40 @@
 # 灵感棱镜 INSPRISM
 
-把日常，折射成灵感。—— 一个帮助寻找创意的灵感库站点。
+把好设计拆开，看看它为什么好。—— 一个帮助寻找创意的灵感库站点，视觉上做成一本「深海科考手记 / 编辑部档案」。
 
 - 纯静态单页站点（`index.html` 内联 CSS/JS），部署在 GitHub Pages：<https://wangbulaw.github.io/>
-- 深海背景（纯代码实时合成，无图片素材）：页面顶部是海面的天光、波光焦散与光柱，向下滚动即一路下潜到 10,935 m 的超深渊带，海水由青蓝渐变为墨黑
+- 深海背景（纯代码实时合成，无图片素材）：页面顶部是海面的天光、波光焦散与光柱，向下滚动即一路下潜到 10,935 m 的超深渊带，海水由灰青渐变为墨黑
   - `#ocean-bg`：WebGL 片元着色器，按深度插值水色、光柱随深度衰减、深海雾状暗流
-  - `#ocean-life`：2D Canvas 粒子层，包含水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥，见下文）、海面气泡、海雪（随滚动产生视差）、发光浮游生物（快速滚动会惊扰闪光）、按深度分层随机偶遇的 15 种海洋生物（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物
-  - `#depthGauge`：右侧玻璃深度计，显示实时深度（0 → 10,935 m）与海层（透光带 / 暮光带 / 午夜带 / 深渊带 / 超深渊带）
-- 顶部搜索框的外框是一圈 WebGL 片元着色器实时合成的「液态玻璃」：棱镜色散的液态光纹沿着胶囊边缘流动，中间输入区保持干净的深色玻璃（纯代码，无图片素材）
-- 每张卡片也是一块纯代码合成的液态玻璃：玻璃外壳 + 内嵌圆角内容 + 卡片级 WebGL 光照层（唇缘高光与棱镜色散边、流动的液体光丝、顶部窗光与扫光）
-- 字体系统（按元素分工）：`Noto Serif SC` 宋体用于主标题、分区标题、卡片与弹层标题、品牌字标与关于区标题；`Cormorant Garamond` 斜体用于英文装饰字「INSPRISM」、关于区 01 / 02 / 03 序号与深度单位；`JetBrains Mono` 等宽字用于顶部英文小标签、下潜提示、深度数字、计数与弹层编号；`Outfit` + `Noto Sans SC` 用于导航、按钮、正文与说明文字
-- 交互：搜索框悬停时外框上靠近指针的一段液态玻璃被点亮，聚焦时整圈外框变亮，点击时从落点沿外框荡开一圈涟漪，输入或抽卡时外框轻颤；卡片悬停时液面随指针聚光变亮，点击时荡开一圈涟漪并通过搜索框回应
+  - `#ocean-life`：2D Canvas 粒子层，包含水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥，见下文）、海面气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种海洋生物（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物
+  - `#depthGauge`：右侧安静刻度尺式深度计，显示实时深度（0 → 10,935 m）与海层（透光带 / 暮光带 / 午夜带 / 深渊带 / 超深渊带）；移动端收成右下角一枚小读数
+- 顶部搜索框的外框是一圈 WebGL 片元着色器实时合成的圆角液态玻璃：沿着边缘一圈细玻璃壁，冷暖光束缓慢流转，外沿与内壁各有一道极细的色散亮线，中间输入区保持干净的深墨色（纯代码，无图片素材）
+- 每张卡片也是一块纯代码合成的液态玻璃：清透玻璃片 + 细色散边、顶部窗光、缓慢扫光与斜向窗光；悬停时柔光跟着指针移动，点击时荡开一圈涟漪
+- 字体系统（3 套字体分工）：`Noto Serif SC` 宋体用于主标题、分区标题、卡片与弹层标题、品牌字标与关于区标题；`Noto Sans SC` 用于导航、按钮、正文与说明文字；`IBM Plex Mono` 等宽字用于编号、深度数字、计数与小型标记
+- 交互：搜索框悬停时外框上靠近指针的一段变亮，聚焦时整圈外框变亮，点击时从落点沿外框荡开一圈涟漪；卡片悬停时柔光随指针移动，点击时荡开一圈涟漪并通过搜索框回应
 - 灵感库目前只收录一张真实作品卡片《吉羊·如意》，网格末尾的空白 ＋ 卡片是留给下一张灵感的位置
 - 添加新卡片：把素材放进 `assets/`，在 `index.html` 的 `INSPIRATIONS` 数组里按现有格式补一条记录即可
 
+## 反 AI 感设计（参考高星标开源规则）
+
+为了去掉「一眼 AI」的模板感，写代码前先调研了 GitHub 上高星标的设计品味 / 反 AI-slop 项目，再按它们总结的反模式逐条对照重做：
+
+- [Nutlope/hallmark](https://github.com/Nutlope/hallmark)（约 7.1 万★）：Anti-AI-slop design skill，整理 21 种页面结构与 slop-test 检查项
+- [pbakaus/impeccable](https://github.com/pbakaus/impeccable)（约 12.8 万★）：59 条 AI design tells，覆盖排版、配色、布局、动效与响应式
+- [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill)：The Anti-Slop Frontend Framework for AI Agents
+- [petergyang/no-ai-slop](https://github.com/petergyang/no-ai-slop)、[yetone/kill-ai-slop](https://github.com/yetone/kill-ai-slop)：文案与视觉 AI 口头禅清单
+
+对照后做的主要改动：
+
+- **配色**：放弃「暗蓝 + 霓虹青 + 紫蓝渐变」的 AI 默认配色，改为暖纸白 `#f1ecdf` + 墨色 `#122021` + 少量朱砂印章红 `#cf4a30` / 琥珀 `#e6b36a`；海面到深海的色阶整体降饱和
+- **排版**：字体从 5 套减到 3 套并各司其职；去掉渐变文字（`background-clip:text`）、全大写宽字距 eyebrow、斜体大标题、✦ emoji 与发光球 Logo；Logo 换成「棱」字朱砂印章，favicon 同步
+- **首屏**：从「居中标题 + 双实心按钮 + 玻璃胶囊导航」改为左对齐非对称版面 + 右侧页边批注，只保留一个实心主按钮，MC 入口收进导航描边按钮与右侧文字链接
+- **组件**：导航改为贴顶细边栏；分类 chips 从玻璃胶囊改为文字下划线标签；深度计从发光 HUD 改为细线刻度尺；关于区从三张等高玻璃卡改为一张暖白手记纸页上的三栏；详情弹层也改为可读的暖白纸页
+- **背景与动效**：粒子数量与亮度减半，去掉「星空感」；WebGL 海面去掉高饱和青蓝；卡片着色器去掉满屏焦散网纹，只留细色散边、柔和扫光与克制水光
+- **文案**：减少隐喻堆叠和技术自夸，改成具体、克制的说明；关于区技术实现压缩成一段
+
 ## 站内 MC 专区（Minecraft 26.4 单人版）
 
-顶部导航的「MC 26.4」和首屏的「启动 Minecraft 26.4」按钮进入 <https://wangbulaw.github.io/mc/>，在浏览器里直接启动单人版《Minecraft》（Eaglercraft 26.4 `zeus/master`）：
+顶部导航的「MC 26.4」和首屏右侧的「Minecraft 26.4 单人版」链接进入 <https://wangbulaw.github.io/mc/>，在浏览器里直接启动单人版《Minecraft》（Eaglercraft 26.4 `zeus/master`）：
 
 - 开源选型调研过的同类项目：[chiikabu/webcraft](https://github.com/chiikabu/webcraft)（Minecraft Java 26.3 → WasmGC + WebGPU，★ 源码需自行用正版 Java 版构建，无现成可部署包）、[boingusling/eaglercraft-26.4](https://github.com/boingusling/eaglercraft-26.4)（官方 26.4 离线单文件客户端的 GitHub 镜像，最终采用）、[TheScrunkliest82/eaglercraft-versions](https://github.com/TheScrunkliest82/eaglercraft-versions)、[BeamAviation50/EaglerCraft26.4](https://github.com/BeamAviation50/EaglerCraft26.4)；官方版本清单见 <https://eaglercraft.com/downloads> 与 <https://eaglercraft.com/play>（最新 26.4：`dl/26.4/eaglercraft-26.4-d52980f1.zip`）
 - 全部运算在本机浏览器完成：WASM-GC / WebGL2 / Web Worker 集成服务器，存档存在浏览器 IndexedDB；GitHub Pages 只负责传输静态文件
