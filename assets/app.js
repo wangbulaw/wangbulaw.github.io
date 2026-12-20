@@ -2939,19 +2939,7 @@ function initOceanDive () {
       for (let i = 0; i < heights.length; i++) if (heights[i] <= h) best = heights[i];
       return best;
     }
-    /* 按浏览器给出的网络估计选起始档：4G 且余量足从 360p 起，网络一般或未知从 180p 秒开 */
-    function pickStartLevel () {
-      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-      if (!conn) return 1;
-      if (conn.saveData) return 0;
-      const et = conn.effectiveType || '';
-      const dl = Number(conn.downlink || 0);
-      const rtt = Number(conn.rtt || 0);
-      if (et === '4g' && dl >= 1.0 && rtt <= 200) return 2;
-      if (et === '4g' && dl >= 0.4 && rtt <= 400) return 1;
-      return 0;
-    }
-    function switchToFallback (text) {
+        function switchToFallback (text) {
       if (fallback || destroyed) return;
       fallback = true;
       if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
@@ -3006,7 +2994,7 @@ function initOceanDive () {
       if (destroyed || !document.body.contains(v)) return;
       if (!Hls || !Hls.isSupported()) { switchToFallback('已切换省流播放…'); return; }
       hls = new Hls({
-        startLevel: pickStartLevel(),     /* 起始档按网络估计选，随后完全交给 ABR 自动升降 */
+        startLevel: 0,                    /* 一律从最低档秒开，随后交给 ABR 按实测速度自动升降 */
         capLevelToPlayerSize: true,       /* 清晰度不超过播放器实际像素 */
         abrEwmaDefaultEstimate: 420000,   /* 保守的初始带宽估计 */
         abrBandWidthFactor: 0.82,         /* 降档留 18% 余量，弱网优先不卡 */
