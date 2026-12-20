@@ -453,9 +453,31 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 body.locked{overflow:hidden;}
 
 /* ---------- 深海背景 ---------- */
-#ocean-bg{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:-2;pointer-events:none;}
+/* ============ 海面 / 下潜背景（真实摄影素材 + 滚动下潜，固定铺满视口） ============ */
+#ocean-bg{position:fixed;inset:0;width:100%;height:100%;z-index:-2;overflow:hidden;pointer-events:none;background:#02070d;isolation:isolate;}
+#ocean-deep{position:absolute;inset:0;background:#01070e;}
+.ocean-zone{position:absolute;inset:0;opacity:0;will-change:opacity;}
+.ocean-zone[data-zone="light"]{background:linear-gradient(180deg,#126484 0%,#0b4f71 32%,#083c5c 66%,#062d47 100%);}
+.ocean-zone[data-zone="twilight"]{background:radial-gradient(125% 85% at 50% 0%,#083f5c 0%,#052e49 32%,#031e33 66%,#021522 100%);}
+.ocean-zone[data-zone="midnight"]{background:radial-gradient(115% 80% at 50% 0%,#031c30 0%,#021423 42%,#010c16 78%,#01070f 100%);}
+.ocean-zone[data-zone="abyss"]{background:linear-gradient(180deg,#020e1a 0%,#010812 52%,#01040a 100%);}
+.ocean-zone[data-zone="hadal"]{background:linear-gradient(180deg,#01070e 0%,#00050a 50%,#000204 100%);}
+#ocean-shallow{position:absolute;inset:0;overflow:hidden;opacity:0;visibility:hidden;will-change:opacity,transform;transform-origin:50% 50%;background:#062c44 url("assets/ocean/shallow-poster.webp") center/cover no-repeat;}
+#ocean-shallow video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.04);transform-origin:50% 50%;}
+#ocean-shallow::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(92% 58% at 50% -5%,rgba(176,235,255,.17),transparent 62%),linear-gradient(180deg,rgba(8,48,72,.06) 0%,rgba(5,33,54,.26) 42%,rgba(3,18,34,.86) 100%);}
+#ocean-seabed{position:absolute;left:0;right:0;bottom:0;height:64%;overflow:hidden;opacity:0;visibility:hidden;will-change:opacity,transform;transform-origin:50% 100%;}
+#ocean-seabed img{width:100%;height:100%;object-fit:cover;object-position:50% 100%;display:block;filter:brightness(.5) saturate(.72) contrast(1.08) hue-rotate(-8deg);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.4) 18%,#000 48%);mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.4) 18%,#000 48%);}
+#ocean-seabed .seabed-veil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(1,6,12,.55) 0%,rgba(1,5,10,.10) 40%,rgba(0,2,5,.52) 100%),radial-gradient(80% 60% at 50% 88%,rgba(44,104,138,.14),transparent 72%);}
+#ocean-surface{position:absolute;inset:0;overflow:hidden;opacity:1;will-change:transform,opacity;transform-origin:50% 50%;background:#0a2538 url("assets/ocean/surface-poster.webp") center/cover no-repeat;}
+#ocean-surface video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;transform:translateY(var(--sy,0px)) scale(var(--sz,1.05)) scaleX(var(--sflip,1));transform-origin:50% 50%;will-change:transform;}
+#ocean-surface .surface-veil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(4,16,28,.20) 0%,rgba(4,16,28,.02) 26%,transparent 52%,rgba(3,12,22,.12) 100%),radial-gradient(60% 52% at 18% 46%,rgba(4,20,30,.30),transparent 72%);}
+#ocean-surface .surface-edge{position:absolute;left:0;right:0;bottom:0;height:92px;opacity:0;pointer-events:none;background:linear-gradient(180deg,transparent 0%,rgba(158,222,248,.10) 46%,rgba(214,244,255,.34) 78%,rgba(236,250,255,.5) 92%,rgba(255,255,255,0) 100%);filter:blur(.4px);}
+#ocean-bg.diving .surface-edge{opacity:1;}
+#oceanBoat{position:absolute;display:block;width:auto;pointer-events:none;transform-origin:50% 100%;filter:drop-shadow(0 5px 6px rgba(0,3,8,.42));will-change:transform;}
+#oceanBoat[hidden]{display:none;}
+#ocean-grade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(2,10,18,.16) 0%,rgba(2,10,18,0) 20%,rgba(1,7,13,0) 74%,rgba(1,5,10,.34) 100%);}
+#ocean-vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(124% 98% at 50% 44%,transparent 52%,rgba(0,4,10,.36) 100%);}
 #ocean-life{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:-1;pointer-events:none;}
-.no-ocean #ocean-bg{display:none;}
 
 /* ---------- 响应式 ---------- */
 @media (max-width:1020px){
@@ -477,7 +499,7 @@ body.locked{overflow:hidden;}
   .nav-links,.nav-text{display:none;}
   .nav-cta{margin-left:auto;gap:10px;}
   /* 手机端水线在画面约 38%–41% 处：首屏先留出整片天空与水上景物，标题从水线下方开始 */
-  .hero{padding:calc(36vh - 30px) 18px 44px;}
+  .hero{padding:calc(44vh - 22px) 18px 44px;}
   .hero h1{font-size:clamp(38px,10.5vw,54px);margin-bottom:18px;}
   .lede{margin-bottom:24px;}
   .search{padding:5px 8px 5px 16px;gap:10px;margin-bottom:18px;}
@@ -535,7 +557,35 @@ body.locked{overflow:hidden;}
 <body>
 
 <!-- ===== 深海背景：WebGL 海面着色器 + Canvas 粒子层，全部铺在内容最底下 ===== -->
-<canvas id="ocean-bg" aria-hidden="true"></canvas>
+<!-- ====== 海面与下潜背景：真实海面摄影 + 滚动潜入深渊（0 → 10,935 m） ====== -->
+<div id="ocean-bg" aria-hidden="true">
+  <div id="ocean-deep">
+    <div class="ocean-zone" data-zone="light"></div>
+    <div class="ocean-zone" data-zone="twilight"></div>
+    <div class="ocean-zone" data-zone="midnight"></div>
+    <div class="ocean-zone" data-zone="abyss"></div>
+    <div class="ocean-zone" data-zone="hadal"></div>
+  </div>
+  <div id="ocean-shallow">
+    <video id="oceanShallowVideo" muted loop playsinline preload="none" poster="assets/ocean/shallow-poster.webp">
+      <source src="assets/ocean/shallow-720.mp4" type="video/mp4">
+    </video>
+  </div>
+  <div id="ocean-seabed">
+    <img src="assets/ocean/seabed.webp" alt="" decoding="async" width="1280" height="720">
+    <div class="seabed-veil"></div>
+  </div>
+  <div id="ocean-surface">
+    <video id="oceanSurfaceVideo" muted loop playsinline preload="auto" poster="assets/ocean/surface-poster.webp">
+      <source src="assets/ocean/surface-720.mp4" type="video/mp4">
+    </video>
+    <img id="oceanBoat" src="assets/ocean/boat.webp" alt="" decoding="async" hidden>
+    <div class="surface-veil"></div>
+    <div class="surface-edge"></div>
+  </div>
+  <div id="ocean-grade"></div>
+  <div id="ocean-vignette"></div>
+</div>
 <canvas id="ocean-life" aria-hidden="true"></canvas>
 
 <!-- ===== 顶部导航 ===== -->
@@ -611,7 +661,7 @@ body.locked{overflow:hidden;}
 
 <footer class="footer">
   <p>灵感棱镜 INSPRISM · 用好奇心拆开好设计</p>
-  <p class="tiny">© 2026 wangbulaw · 海面、海洋生物与液态玻璃均由代码实时生成</p>
+  <p class="tiny">© 2026 wangbulaw · 海面与海洋生物为真实摄影素材 · 液态玻璃由代码实时生成</p>
 </footer>
 
 <!-- ===== 灵感详情弹层 ===== -->

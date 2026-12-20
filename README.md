@@ -2,11 +2,11 @@
 
 把好设计拆开，看看它为什么好。—— 一个帮助寻找创意的灵感库站点，视觉上做成一本「深海科考手记 / 编辑部档案」。
 
-- 纯静态单页站点（`index.html` 内联 CSS、`assets/app.js` 承载脚本与内联 SVG 图标、字体自托管在 `assets/fonts/`、视频转码与播放器放在 `assets/video/` 与 `assets/vendor/`），部署在 GitHub Pages：<https://wangbulaw.github.io/>
-- 深海背景（纯代码实时合成，无图片素材）：页面顶部是海面的天光、波光焦散与光柱，向下滚动即一路下潜到 10,935 m 的超深渊带，海水由灰青渐变为墨黑
-  - `#ocean-bg`：WebGL 片元着色器，按深度插值水色、光柱随深度衰减、深海雾状暗流
-  - `#ocean-life`：2D Canvas 粒子层，包含水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥，见下文）、海面气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种海洋生物（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物；生物与水面景物的剪影取自开源图标库 [game-icons/icons](https://github.com/game-icons/icons)，在页面里离线着色合成（见文末「开源素材与许可」）
-  - 初始水线：首次进入时落在画面中间偏上（距顶部约 37%–42%，每次刷新随机），上方留出完整天空；手机端首屏先展示天空与水上景物，大标题从水线下方开始
+- 纯静态单页站点（`index.html` 内联 CSS、`assets/app.js` 承载脚本、字体自托管在 `assets/fonts/`、视频转码与播放器放在 `assets/video/` 与 `assets/vendor/`、海面与深海摄影素材放在 `assets/ocean/`），部署在 GitHub Pages：<https://wangbulaw.github.io/>
+- 深海背景（真实摄影素材 + 滚动下潜）：首屏是真实拍摄的落日海面与深色浪带，向下滚动时海面像水线一样升出画面，镜头贴海面入水，穿过青蓝光柱与气泡，再一路下潜到 10,935 m 的海底（挑战者深渊深度）
+  - `#ocean-bg`：固定铺满视口的 DOM 分层——真实海面视频（Mixkit #33797，裁切到水线约 47% 处，首屏上方露出天空、下方为大片海面）→ 入水光柱视频（Mixkit #35659）→ 五段深水色阶（透光带 / 暮光带 / 午夜带 / 深渊带 / 超深渊带）→ NOAA 深海海床照片（约 9,150 m 起从下方浮现）；不再使用 WebGL 着色器画海面
+  - `#ocean-life`：2D Canvas 粒子层，包含入水气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种真实海洋生物照片（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物
+  - 初始水线：首次进入时落在画面中间偏上（距顶部约 46%–49%，每次刷新略有高低随机），上方留出完整天空与云层；手机端首屏先展示天空与海面，大标题从水线下方开始
 - 顶部导航是一块克制的悬浮液态玻璃横条（`#nav-glass`，纯代码 WebGL 着色器）：与搜索框、卡片统一使用 Apple 式连续曲率圆角（`corner-shape: squircle`，20px）；只保留 1px 中性白轮廓线、迎光侧薄内沿提亮与一层贴壁柔光，不做色散彩边、内部水光、斜向扫光、底边唇边和指针光斑；高 52px、半透明深墨底、单色文字按钮（灵感库 / 我的收藏 / 随机 / MC），品牌区只留小印章与「灵感棱镜」字标（去掉 INSPRISM 英文副标、MC 描边方框与草方块图标、收藏数 0 时隐藏计数）；向下滚动时收起，向上滚动或回到顶部时滑回，键盘焦点进入导航时也会自动唤出
 - 顶部搜索框的外框是一圈 WebGL 片元着色器实时合成的连续圆角液态玻璃，走极简路线：只保留 1px 中性白镜面轮廓线、迎光侧薄薄一层内沿提亮，以及唯一一层贴着边缘的柔光；不做色散彩边、第二条内壁亮线、流动光束和指针光斑。框体更窄更矮，占位词缩短为「搜点什么…」，去掉右侧 `/` 按键徽标（键盘 `/` 快捷键仍然可用），中间输入区保持干净的深墨色（纯代码，无图片素材）
 - 每张卡片也是一块纯代码合成的液态玻璃：着色器直接读取 CSS 计算出的圆角半径与 `corner-shape`，用同一套连续圆角距离场画轮廓，光晕、镜面高光带和内壁反射都严丝合缝地贴着真实裁剪边缘；左上角偏冷、右上角偏暖的角部光，配顶部窗光、缓慢扫光与斜向窗光；悬停时柔光跟着指针移动，点击时荡开一圈涟漪
@@ -31,7 +31,7 @@
 - **排版**：字体从 5 套减到 3 套并各司其职；去掉渐变文字（`background-clip:text`）、全大写宽字距 eyebrow、斜体大标题、✦ emoji 与发光球 Logo；Logo 换成「棱」字朱砂印章，favicon 同步
 - **首屏**：从「居中标题 + 双实心按钮 + 玻璃胶囊导航」改为左对齐非对称版面 + 右侧页边批注，只保留一个实心主按钮，MC 入口收进导航描边按钮与右侧文字链接
 - **组件**：导航与搜索框、卡片统一为克制的纯代码液态玻璃（不做发光胶囊），并加入下滑收起、上滑滑回；分类 chips 从玻璃胶囊改为文字下划线标签；关于区已整段移除（连同导航里的「关于」入口），页面收束到首屏与灵感库；详情弹层也改为可读的暖白纸页
-- **背景与动效**：粒子数量与亮度减半，去掉「星空感」；WebGL 海面去掉高饱和青蓝；卡片着色器去掉满屏焦散网纹，只留细色散边、柔和扫光与克制水光
+- **背景与动效**：粒子数量与亮度减半，去掉「星空感」；海面改用真实落日海面摄影并整体降饱和；卡片着色器去掉满屏焦散网纹，只留细色散边、柔和扫光与克制水光
 - **文案**：减少隐喻堆叠和技术自夸，改成具体、克制的说明
 
 ## 液态玻璃的光晕与 Apple 连续圆角（本轮重做）
@@ -66,13 +66,13 @@
 具体做了这些改动：
 
 - **自托管字体、去掉阻塞渲染的外链样式**：此前 `<head>` 里阻塞渲染的字体 CSS 用 Chrome UA 请求约 673 KB（616 个 `@font-face` 分片）并指向第三方 CDN；现在 `Noto Serif SC`（约 337 KB）+ `Noto Sans SC`（约 255 KB）+ `IBM Plex Mono` 400/500（各约 15 KB）全部本地托管，`@font-face` 内联进 `<head>`，两套中文字体 `preload`，`font-display: swap` 先显示系统字体再切换，外链请求降为 0
-- **拆分脚本并延后执行**：内联脚本移到 `assets/app.js`（约 171 KB，gzip 约 58 KB），`<link rel="preload" as="script">` + `<script defer>`，HTML 从约 200 KB 降到约 44 KB（gzip 约 13 KB），首屏解析不再被脚本阻塞
-- **视觉层延后到首屏绘制之后启动**：`bootVisuals()` 用两次 `requestAnimationFrame` + `requestIdleCallback`（带 1.5 s 兜底）再编译 WebGL 着色器、构建生物精灵并启动海面 / 玻璃循环，先让标题与正文完成首帧绘制
-- **自适应画质与按需渲染**：海面着色器根据真实帧间隔每 40 帧调整一次 `renderScale`（0.62–1.0），首帧开始即监控；海面与 2D 粒子层初始 DPR 上限由 2 降到 1.5，并分别封顶 240 万像素；搜索框 / 导航 / 卡片玻璃 DPR 上限同样为 1.5；搜索框与导航玻璃在离屏（`IntersectionObserver`）、导航收起或标签页隐藏时完全跳过着色器绘制；卡片玻璃在后台标签页暂停
+- **拆分脚本并延后执行**：内联脚本移到 `assets/app.js`（约 101 KB，gzip 约 29 KB），`<link rel="preload" as="script">` + `<script defer>`，HTML 从约 200 KB 降到约 44 KB（gzip 约 13 KB），首屏解析不再被脚本阻塞
+- **视觉层延后到首屏绘制之后启动**：`bootVisuals()` 用两次 `requestAnimationFrame` + `requestIdleCallback`（带 1.5 s 兜底）再编译液态玻璃着色器并启动海面下潜循环；入水视频、15 张生物照片与海床图在 `load` 之后 0.7–1.5 s 才懒加载，不与首屏海面抢带宽
+- **按需渲染与画质控制**：海面与下潜背景不再跑 WebGL 着色器（去掉原 `renderScale` 自适应逻辑）；粒子层 DPR 上限 1.5 并封顶 240 万像素；海面视频滚出首屏后自动暂停，入水视频离开浅水段后自动暂停，标签页隐藏时跳过整帧；搜索框 / 导航 / 卡片玻璃 DPR 上限同样为 1.5；搜索框与导航玻璃在离屏（`IntersectionObserver`）、导航收起或标签页隐藏时完全跳过着色器绘制；卡片玻璃在后台标签页暂停
 - **减少每帧布局读取与样式写入**：滚动高度改为缓存值（`ResizeObserver` 触发更新），不再每帧读 `document.scrollHeight`
 - **压缩封面图**：`assets/jiyang-cover.jpg` 1988×1491 / 306 KB 生成为 `assets/jiyang-cover-opt.jpg` 900×675 / 85 KB（约 −72%），并加 `loading="lazy" decoding="async" fetchpriority="low"`
 
-本机无头 Chrome 实测（1600×900，本地 HTTP，修改前后同一环境）：FCP 1,368 ms → 684 ms；DOMContentLoaded 1,610 ms → 89 ms；`load` 1,716 ms → 109 ms；首屏阻塞的外部样式请求由 1 个（673 KB CSS）降为 0；DPR=2 时海面 / 粒子画布由 3200×1800 降到 2066×1162，rAF 中位帧间隔保持 16.7 ms。注：GitHub Pages 本身的 TTFB 受网络线路影响，无法通过前端代码改变。
+本机无头 Chrome 实测（1600×900，本地 HTTP，修改前后同一环境）：FCP 1,368 ms → 684 ms；DOMContentLoaded 1,610 ms → 89 ms；`load` 1,716 ms → 109 ms；首屏阻塞的外部样式请求由 1 个（673 KB CSS）降为 0；DPR=2 时粒子画布由 3200×1800 降到 2066×1162，rAF 中位帧间隔保持 16.7 ms。注：GitHub Pages 本身的 TTFB 受网络线路影响，无法通过前端代码改变。
 
 ## 弱网视频播放（HLS 自适应码率）
 
@@ -120,32 +120,35 @@
 - 跨源隔离：Eaglercraft 26.4 的本地存档 / 集成服务器需要 `COOP: same-origin` + `COEP: require-corp`；GitHub Pages 不能自定义响应头，因此 `mc/coi-serviceworker.js`（改自 [gzuidhof/coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) v0.1.7，MIT）用 Service Worker 给 `/mc/` 的导航响应补上这两个头。**首次访问 `/mc/` 会自动刷新一次**完成接管，之后直接进入游戏
 - 建议用桌面版新版 Chrome / Edge / Safari 打开，并预留约 60 MB 首次下载流量（仅首次；解压和运行都在本机，不需要登录或联网游戏服务）
 
-## 深海背景的参考思路
+## 深海背景的参考思路（真实海面 + 深潜）
 
-调研 GitHub 上同类项目后，借鉴了它们的公开做法并全部手写实现：
+参考 GitHub 上同类项目与水景着色器项目后，结合本站「首屏要快、弱网也要稳」的约束，最终采用「预先调色的真实摄影视频 + DOM 分层 + Canvas 粒子」，而不是运行时 WebGL 海面：
 
 - [neal.fun 的 The Deep Sea](https://neal.fun/deep-sea/)：滚动即下潜的叙事、按深度分层的海层
-- [KayalaDurgaEswar/abyss-3d-website](https://github.com/KayalaDurgaEswar/abyss-3d-website)：从透光带到超深渊带的分层，光柱、焦散、海雪、发光浮游生物
-- [JGSmith323/abyssal](https://github.com/JGSmith323/abyssal)：单文件实现，深度色阶插值、光柱指数衰减、海雪随滚动视差
-- [Lal1602/Pasang](https://github.com/Lal1602/Pasang)：深海分段与生物发光分层
+- [mrdoob/three.js](https://github.com/mrdoob/three.js) 的 `webgl_shaders_ocean`（Water.js + Sky）与 [dli/waves](https://github.com/dli/waves)：太阳高光、波浪法线与 Gerstner 波的实现，用来对照真实海面的反光与浪形（Mixkit 海面视频的落日光带与深色浪带正好接近它的观感）
+- [Popov72/OceanDemo](https://github.com/Popov72/OceanDemo)、[BarthPaleologue/WebTide](https://github.com/BarthPaleologue/WebTide)：分层水体与下潜镜头
+- [KayalaDurgaEswar/abyss-3d-website](https://github.com/KayalaDurgaEswar/abyss-3d-website)、[JGSmith323/abyssal](https://github.com/JGSmith323/abyssal)、[Lal1602/Pasang](https://github.com/Lal1602/Pasang)：从透光带到超深渊带的分层色阶、光柱衰减、海雪视差与生物发光分层
+- [Mixkit](https://mixkit.co/license/) 免费海面 / 水下视频（Mixkit License，可商用免署名，不可单独转售）：海面用 #33797「Sunset behind the waves of the sea」，入水光柱用 #35659「Undersea background with light shining through the water」，裁切 / 转码为 1280×720 24fps 无音轨 H.264（faststart）并生成 WebP 海报
 
-## 随机偶遇的海洋生物（开源 SVG 剪影 + 运行时发光着色）
+滚动映射：`meters = 10935 × pow(clamp((p − 0.064) / 0.936), 1.12)`，其中 `p` 为页面滚动进度；`p ≈ 0.06` 入水，约 9,150 m 起海床从下方浮现，滚到底即 10,935 m 的海底。下潜过程分四层叠加：海面视频向上滑出并淡出、入水光柱层淡入再淡出、五段深水渐变色带按深度权重过渡、海床层从下方上浮到位。
 
-下潜时按当前深度从可遇见的物种中随机抽取，同一深度有时遇得到、有时候什么都遇不到：
+## 随机偶遇的海洋生物（真实摄影 + 羽化观察窗）
 
-- 偶遇节拍：每隔 4.4–8.8 秒判定一次，约 42% 的概率「空手」；刚进入新海层时判定会提前一点；画面上最多同时存在 1 只大型生物 + 1 群小型生物
+页面里的 15 种海洋生物全部换成真实摄影照片（`assets/ocean/creatures/*.webp`，720×405，四边羽化、轻微冷调统一白平衡），运行时预渲染成观察窗，随深度随机漂浮出现，下方标注中文名与真实栖息深度：
+
+- 偶遇节拍：每隔 4.4–8.8 秒判定一次，约 42% 的概率「空手」；刚进入新海层时判定会提前一点；画面上最多同时存在 1 种大型生物 + 1 种小型生物
 - 深度契合：每个物种有自己的真实栖息深度区间，进入区间两端会平滑淡出，超出区间即离开
-- 点击或快速滚动会惊扰附近生物（发光增强、身体舒展或加速摆动）
+- 点击或快速滚动会惊扰附近生物（观察窗轻颤）；图片在 `load` 之后懒加载，未载入前不参与抽取
 
-| 海层 | 深度 | 可能遇见的生物 |
+| 海层 | 深度 | 可能遇见的生物（照片） |
 | --- | --- | --- |
-| 透光带 | 0–200 m | 沙丁鱼群、蝠鲼、海龟、海月水母 |
-| 暮光带 | 200–1,000 m | 灯笼鱼群（腹侧发光器）、管水母（卷曲触手群体 + 一串发光珠链）、吸血鬼乌贼（粉紫巨鳍乌贼剪影） |
-| 午夜带 | 1,000–4,000 m | 深海鮟鱇（暖金发光饵）、吞噬鳗（S 形长尾 + 尾端红点）、环冠水母（伞缘冷光冠环）；2,100 m 起还有小飞象章鱼 |
-| 深渊带 | 4,000–6,000 m | 三脚架鱼（身体下方三根支鳍）、小飞象章鱼 |
-| 超深渊带 | 6,000–10,935 m | 马里亚纳狮子鱼（淡紫粉尖鳍鱼剪影）、深渊幽灵水母（伞缘粉紫光冠）、超深渊钩虾群 |
+| 透光带 | 0–200 m | 沙丁鱼、蝠鲼、玳瑁、海月水母 |
+| 暮光带 | 200–1,000 m | 灯笼鱼、管水母、吸血鬼乌贼 |
+| 午夜带 | 1,000–4,000 m | 深海鮟鱇、吞噬鳗、环冠水母；2,100 m 起还有小飞象章鱼 |
+| 深渊带 | 4,000–6,000 m | 三脚架鱼、小飞象章鱼 |
+| 超深渊带 | 6,000–10,935 m | 狮子鱼（Alaska snailfish 实拍）、深渊水母、超深渊钩虾 |
 
-本轮新增的同类项目调研参考：
+同类项目调研参考（用于深度分层与物种分布对照）：
 
 - [Noniv/abyssal-garden](https://github.com/Noniv/abyssal-garden)：单文件、零图片零模型的纯代码水下世界，含蝠鲼、鱼群、海藻林、发光微粒等元素
 - [emollick/abyssal-living-deep](https://github.com/emollick/abyssal-living-deep)：从海面连续下潜到海沟，按珊瑚礁 / 海藻林 / 开阔蓝水 / 午夜花园四个栖息地分布蝠鲼、章鱼、鮟鱇鱼、吞噬鳗等
@@ -153,56 +156,27 @@
 
 ## 每次进站都不一样的海面（随机水面）
 
-每次打开页面都会重新抽取一组水面参数；海面与海水由 Canvas / WebGL 实时合成，水上景物的剪影取自 game-icons/icons 并在运行时离线染色：
+每次打开页面都会重新抽取一组海面参数，用的是同一段真实海面视频的不同起点与构图：
 
-- 水线高度：初始水线在画面中的位置每次随机（天空露出多或少），往下滚动时仍平滑升出画面
-- 天色与日位：太阳 / 天光的横向位置随机；约三分之一的进站是暖金黄昏色，其余是冷青白天
-- 水上景物（有时有、有时什么都没有）：按权重随机抽取 0–2 个（约 24% 什么也没有、42% 一个、34% 两个），分布在画面两侧的留白处，大小随可见天空高度自适应并避开顶部导航
-  - 冰山（`delapouite/iceberg`）：把同一枚 SVG 按水线切成上下两层，水上是白青冰峰，水下是逐渐透明的冰体，另有小浮冰与碎冰，贴着水线有细浪
-  - 小帆船（`pierre-leducq/shooner-sailboat`）：奶白 / 暖金双桅帆船剪影，随波倾斜、缓慢漂移，带水下倒影与水线涟漪
-  - 小渔船（`delapouite/fishing-boat`）：驾驶室、桅杆与船底波浪线，白天冷青、黄昏暖橙，驾驶室一点暖灯
-  - 灯塔（`delapouite/lighthouse`）：塔身 + 光束，靠右时自动把光束转向画面中央，灯室有暖金呼吸光晕和倒影
-  - 航标浮标（`delapouite/buoy`）：暖橙红浮标塔，顶部信号灯闪光，带倒影与接触水纹
-  - 海鸥（`delapouite/seagull`）：1–3 只小海鸥浮在水面上随波轻晃、沿着水面缓慢漂移，带淡淡倒影
-- 调试钩子：控制台可用 `window.__oceanSurface.state()` 查看本次抽到的水面，或 `window.__oceanSurface.rebuild({ base, warm, sunX, spec: [{ kind, xf }] })` 强制指定场景
+- 水线高度：裁切后的海面视频水线约在画面 47.8% 处；每次再叠加 ±1% 视口高度的随机位移与 1.045–1.095 的随机缩放，首屏水线在中间偏上小幅浮动（约 46%–49%），云层与落日都看得见
+- 落日左右：海面视频有约 46% 的概率水平镜像，并配合 30%–70% 的横向构图偏移，落日与金色光带每次落在画面不同一侧
+- 视频起点：海面视频在 `loadedmetadata` 后从 0.15 s 到片尾随机位置开始循环
+- 水上景物：只有一艘真实帆船剪影（Pexels #754355 实拍落日帆船，用 ffmpeg 亮度键抠成深蓝剪影，`assets/ocean/boat.webp`），约 64% 的概率出现，位置在画面右侧 57%–80% 的留白处避开设在左侧的标题，大小、朝向、左右镜像与随波起伏相位均随机
+- 调试钩子：`window.__oceanSurface.state()` 查看本次抽到的海面参数（水线像素、缩放、镜像、帆船位置、视频当前时间）；`window.__oceanEncounter` 可暂停、清空或强制遇见某种生物
 
-## 开源素材与许可（生物 / 水面景物剪影）
+## 摄影素材来源与许可
 
-页面里的 15 种海洋生物与 6 类水面景物不再手绘，剪影全部来自 GitHub 开源图标库 **[game-icons/icons](https://github.com/game-icons/icons)**（约 1,382★，[license.txt](https://github.com/game-icons/icons/blob/master/license.txt) 为 **CC BY 3.0**，部分作者标注 CC0），作者为 **Lorc、Delapouite、Pierre Leducq**（<https://game-icons.net>）。感谢他们把这些图标开放出来。
+- **海面视频**：Mixkit #33797 — <https://mixkit.co/free-stock-video/sunset-behind-the-waves-of-the-sea-33797/>，Mixkit License（免费可商用、无需署名、不可单独转售）
+- **水下光柱视频**：Mixkit #35659 — <https://mixkit.co/free-stock-video/undersea-background-with-light-shining-through-the-water-35659/>，Mixkit License
+- **帆船剪影**：Pexels 照片 #754355 — <https://www.pexels.com/photo/silhouette-of-sailboat-on-body-of-water-during-sunset-754355/>，Pexels License（免费可商用、免署名），裁切后抠成剪影
+- **NOAA Ocean Exploration 实拍（美国联邦政府作品，公有领域）**：
+  - 海床：`ex2606-dive06-geology.jpg`（<https://oceanexplorer.noaa.gov/>，裁掉 ROV 机械臂后冷暗调色）
+  - 灯笼鱼 `omics-nov26-lanternfish.jpg`、管水母 `ex1703-siphonophore-1920x1080-1.jpg`（裁掉左下角机构标识）、吸血鬼乌贼 `vampiresquid.jpg`、环冠水母 `dive03-atolla-jelly-1280x720-poster.jpg`、深海鮟鱇 `ex2206-dive06-anglerfish-hires.jpg`、小飞象章鱼 `dumbo-octopus-hires.jpg`、三脚架鱼 `dive08-tripod-fish-hires.jpg`、狮子鱼 `Seascape-Alaska-Snailfish-1920x1080-1.jpg`、深渊水母 `EX2304-jellyfish-1920x1080-1.jpg`（裁掉机构标识）、超深渊钩虾 `ex2606-dive10-amphipods.jpg`
+  - 吞噬鳗：NOAA Sanctuaries / OET 实拍 — <https://sanctuaries.noaa.gov/news/oct23/odd-ocean-critters.html>
+- **Pexels（Pexels License）**：沙丁鱼群 #2422181、蝠鲼 #7759191、玳瑁 #4781965
+- **Pixnio（免费使用）**：海月水母 Aurelia — <https://pixnio.com/it/media/invertebrato-meduse-animale-profondo-fauna>
 
-选型时也看过星标更多的图标 / emoji 库（2026-12 数据）：
-
-- [microsoft/fluentui-emoji](https://github.com/microsoft/fluentui-emoji)（约 10,327★，MIT）：3D emoji 有鱼、水母、章鱼、乌贼、虾、海龟、船、浮标、冰山等，但缺深海物种、灯塔、渔船，风格偏塑料玩具感，未采用
-- [twitter/twemoji](https://github.com/twitter/twemoji)（约 17,850★，MIT）、[googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji)（约 5,208★，OFL-1.1）、[hfg-gmuend/openmoji](https://github.com/hfg-gmuend/openmoji)（约 4,605★，CC-BY-SA-4.0）：覆盖不足，缺鮟鱇、吞噬鳗、管水母、吸血鬼乌贼等
-- [tabler/tabler-icons](https://github.com/tabler/tabler-icons)（约 23,077★，MIT）：通用线性图标为主，深海生物覆盖不足
-- **最终采用 [game-icons/icons](https://github.com/game-icons/icons)**：它是候选里唯一能把 15 种生物 + 冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥全部凑齐、且画风统一的库
-
-具体用到的原始文件与改动：
-
-| 页面元素 | 原始文件（game-icons/icons） | 作者 | 页面内的修改 |
-| --- | --- | --- | --- |
-| 沙丁鱼群 / 灯笼鱼群 | `delapouite/tropical-fish.svg` | Delapouite | 去掉底色、内联进 `ICON_SVG`、Canvas 渐变染色 + 模糊外发光；灯笼鱼另加腹侧发光器光点 |
-| 蝠鲼 | `delapouite/manta-ray.svg` | Delapouite | 同上，加扇翼形变 |
-| 海龟 | `delapouite/sea-turtle.svg` | Delapouite | 同上 |
-| 海月水母 | `delapouite/floating-tentacles.svg` | Delapouite | 同上 |
-| 环冠水母 | `delapouite/floating-tentacles.svg` | Delapouite | 同一剪影换粉红配色，另在伞缘程序化画一圈旋转的冷光冠环 |
-| 管水母 | `lorc/suckered-tentacle.svg` | Lorc | 染色 + 程序化拖出一串发光珠链 |
-| 吸血鬼乌贼 | `delapouite/giant-squid.svg` | Delapouite | 染色 + 呼吸式舒展 |
-| 深海鮟鱇 | `lorc/angler-fish.svg` | Lorc | 染色 + 程序化暖金发光饵与呼吸光晕 |
-| 吞噬鳗 | `delapouite/eel.svg` | Delapouite | 染色 + 尾端红色发光点 |
-| 小飞象章鱼 | `lorc/octopus.svg` | Lorc | 染色 + 程序化耳鳍 |
-| 三脚架鱼 | `delapouite/flatfish.svg` | Delapouite | 染色 + 腹下程序化三条支鳍 |
-| 马里亚纳狮子鱼 | `delapouite/tropical-fish.svg` | Delapouite | 染色为淡紫粉、横向拉长 |
-| 深渊幽灵水母 | `lorc/jellyfish.svg` | Lorc | 染色 + 程序化粉紫光冠环 |
-| 超深渊钩虾群 | `delapouite/shrimp.svg` | Delapouite | 染色 + 小群随机朝向与翻转 |
-| 冰山 | `delapouite/iceberg.svg` | Delapouite | 去掉图标自带的横向水线，把同一枚剪影按水线裁成水上 / 水下两层分别染色，加水下倒影与水线涟漪 |
-| 小帆船 | `pierre-leducq/shooner-sailboat.svg` | Pierre Leducq | 染色（冷青白天 / 暖金黄昏两套色板）+ 倒影 + 水纹 |
-| 小渔船 | `delapouite/fishing-boat.svg` | Delapouite | 同上，另加驾驶室暖灯 |
-| 灯塔 | `delapouite/lighthouse.svg` | Delapouite | 同上，另加灯室光晕；靠右时水平镜像让光束照向画面中央 |
-| 航标浮标 | `delapouite/buoy.svg` | Delapouite | 同上，另加闪烁信号灯光晕 |
-| 海鸥 | `delapouite/seagull.svg` | Delapouite | 染色，改为浮在水面随波轻晃的小海鸥，带倒影 |
-
-所有原件均未以位图形式分发：`assets/app.js` 内联了去掉底色后的 SVG 路径字符串（`ICON_SVG`），页面加载时转成 `data:image/svg+xml` 图片，在离屏 Canvas 上作为 alpha 蒙版染色并生成精灵；整个着色、发光、倒影、耳鳍 / 支鳍 / 冠环 / 发光点等均为页面运行时纯代码合成，没有使用图片生成模型。
+原始大图与下载元数据未随站点分发；最终上线的是裁切、调色并压缩后的 WebP 与 MP4（`assets/ocean/` 合计约 2.2 MB，其中首屏只加载约 1.3 MB 的海面视频与海报）。
 
 ## 开源软件与许可（视频播放）
 
