@@ -39,7 +39,7 @@
   --ease:cubic-bezier(.22,.72,.26,1);
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-html{background:#03121a;scroll-behavior:smooth;scroll-padding-top:78px;-webkit-text-size-adjust:100%;overflow-x:clip;}
+html{background:#03121a;scroll-behavior:smooth;scroll-padding-top:86px;-webkit-text-size-adjust:100%;overflow-x:clip;}
 body{
   background:transparent;color:var(--on);font-family:var(--sans);
   line-height:1.65;min-height:100vh;overflow-x:clip;
@@ -70,14 +70,35 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
 }
 
-/* ---------- 顶部导航：一条干净的站内报头，不用悬浮胶囊 ---------- */
+/* ---------- 顶部导航：一块悬浮的液态玻璃横条，向下滚动时收起、向上滚动时滑回 ---------- */
+#nav-glass{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;pointer-events:none;}
 .nav-wrap{
-  position:sticky;top:0;z-index:60;padding:0 24px;
-  background:rgba(6,20,24,.68);
-  -webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%);
-  border-bottom:1px solid rgba(244,240,228,.16);
+  position:sticky;top:0;z-index:60;padding:10px 18px 0;pointer-events:none;
+  transition:transform .42s var(--ease), opacity .26s ease;
+  will-change:transform, opacity;
 }
-.nav{max-width:1200px;margin:0 auto;height:62px;display:flex;align-items:center;gap:22px;}
+.nav-wrap.nav-hidden{transform:translateY(calc(-100% - 14px));opacity:0;}
+.nav{
+  position:relative;max-width:1200px;margin:0 auto;height:58px;padding:0 18px;
+  display:flex;align-items:center;gap:22px;pointer-events:auto;
+  overflow:hidden;isolation:isolate;border-radius:14px;
+  background:
+    radial-gradient(90% 140% at 14% 0%, rgba(255,255,255,.15), transparent 55%),
+    linear-gradient(180deg, rgba(12,32,36,.52), rgba(7,22,26,.46) 52%, rgba(10,27,31,.52));
+  border:1px solid rgba(244,240,228,.28);
+  -webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(255,255,255,.10), 0 12px 34px rgba(0,0,0,.28);
+  transition:border-color .3s, box-shadow .3s, background .3s;
+}
+.nav:hover{
+  border-color:rgba(244,240,228,.40);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(255,255,255,.14), 0 14px 38px rgba(0,0,0,.32);
+}
+.nav.nav-plain #nav-glass{display:none;}
+.nav.nav-plain{
+  background:linear-gradient(180deg, rgba(12,32,36,.92), rgba(7,22,26,.88));
+}
+.nav > .brand,.nav > .nav-links,.nav > .nav-cta{position:relative;z-index:2;}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--on);flex:none;}
 .brand-seal{
   width:28px;height:28px;border-radius:3px;flex:none;
@@ -137,7 +158,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 /* ---------- Hero：左对齐的编辑部版面 + 右侧页边批注 ---------- */
 .hero{
   max-width:1200px;margin:0 auto;padding:clamp(54px,8vh,92px) 28px 62px;
-  min-height:calc(100vh - 62px);display:grid;grid-template-columns:minmax(0,1fr) 220px;
+  min-height:calc(100vh - 68px);display:grid;grid-template-columns:minmax(0,1fr) 220px;
   column-gap:56px;align-items:center;position:relative;
 }
 .hero-inner{grid-column:1;max-width:820px;display:flex;flex-direction:column;align-items:flex-start;position:relative;z-index:2;}
@@ -488,8 +509,8 @@ body.locked{overflow:hidden;}
   .about-card:last-child{grid-column:1 / -1;}
 }
 @media (max-width:760px){
-  .nav-wrap{padding:0 16px;}
-  .nav{height:58px;gap:10px;}
+  .nav-wrap{padding:8px 12px 0;}
+  .nav{height:54px;padding:0 12px;gap:10px;border-radius:12px;}
   .brand-name{font-size:16.5px;letter-spacing:.08em;}
   .brand-en,.nav-links,.nav-text{display:none;}
   .nav-cta{margin-left:auto;gap:10px;}
@@ -571,8 +592,9 @@ body.locked{overflow:hidden;}
 </aside>
 
 <!-- ===== 顶部导航 ===== -->
-<div class="nav-wrap">
-  <nav class="nav" aria-label="主导航">
+<div class="nav-wrap" id="navWrap">
+  <nav class="nav" id="siteNav" aria-label="主导航">
+    <canvas id="nav-glass" aria-hidden="true"></canvas>
     <a class="brand" href="#top" aria-label="灵感棱镜 首页">
       <span class="brand-seal" aria-hidden="true">棱</span>
       <span class="brand-name">灵感棱镜</span>
@@ -1013,7 +1035,258 @@ void main(){
 })();
 
 /* ============================================================
-   三、卡片的液态玻璃光照层 — 每张卡片一块 WebGL 画布（透明叠加）
+   三、导航栏的液态玻璃 + 下滑收起 / 上滑滑回
+   · #nav-glass：一整块悬浮玻璃横条的 WebGL 着色器：沿边缘的细色散亮线、
+     底部厚玻璃唇边、内部缓慢流动的水光与斜向扫光、指针靠近时边缘发亮
+   · 页面向下滚动超过一小段距离后收起，向上滚动时滑回；回到顶部始终显示
+   ============================================================ */
+(function initNavGlass () {
+  const wrap = document.getElementById('navWrap');
+  const nav = document.getElementById('siteNav');
+  const canvas = document.getElementById('nav-glass');
+  if (!wrap || !nav || !canvas) return;
+
+  /* ---------- 一、滚动显隐 ---------- */
+  let lastY = Math.max(0, window.scrollY || 0);
+  let downAcc = 0, upAcc = 0, hidden = false, ticking = false;
+  function setHidden (v) {
+    if (v === hidden) return;
+    hidden = v;
+    wrap.classList.toggle('nav-hidden', hidden);
+  }
+  function updateVisibility () {
+    ticking = false;
+    const y = Math.max(0, window.scrollY || 0);
+    const dy = y - lastY;
+    lastY = y;
+    if (y <= 72) { downAcc = 0; upAcc = 0; setHidden(false); return; }
+    if (dy > 0) { downAcc += dy; upAcc = 0; }
+    else if (dy < 0) { upAcc += -dy; downAcc = 0; }
+    if (!hidden && downAcc > 26) { downAcc = 0; setHidden(true); }
+    else if (hidden && upAcc > 16) { upAcc = 0; setHidden(false); }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(updateVisibility); }
+  }, { passive: true });
+  /* 键盘 Tab 或点击让焦点落回导航时，自动把导航唤出来 */
+  wrap.addEventListener('focusin', function () { setHidden(false); });
+
+  /* ---------- 二、WebGL 液态玻璃边缘 ---------- */
+  let gl = null;
+  try {
+    gl = canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false, powerPreference: 'high-performance' })
+      || canvas.getContext('experimental-webgl');
+  } catch (e) { gl = null; }
+  if (!gl) { nav.classList.add('nav-plain'); return; }
+
+  const VERT = [
+    'attribute vec2 a_pos;',
+    'void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }'
+  ].join('\n');
+
+  const FRAG = `precision highp float;
+
+uniform vec2  u_res;
+uniform float u_time;
+uniform vec2  u_mouse;    // 指针在导航条内的位置（-1..1）
+uniform float u_hover;
+uniform float u_intro;
+
+float sq(float x){ return x * x; }
+float hash21(vec2 p){
+  p = fract(p * vec2(123.34, 345.45));
+  p += dot(p, p + 34.345);
+  return fract(p.x * p.y);
+}
+float sdRound(vec2 p, vec2 b, float r){
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+void main(){
+  vec2 frag = gl_FragCoord.xy;
+  float H = u_res.y;
+  vec2 uv = (frag - 0.5 * u_res) / H;
+  float asp = u_res.x / H;
+  float t = u_time;
+  float intro = smoothstep(0.0, 1.0, clamp(u_intro, 0.0, 1.0));
+  float hover = clamp(u_hover, 0.0, 1.0);
+
+  vec2 b = vec2(asp * 0.5, 0.5);
+  float rad = min(0.22, min(b.x, b.y) * 0.9);
+  float d = sdRound(uv, b, rad);
+  float edge = -d;                               /* 到外沿的内侧距离（>0 在条内） */
+
+  float RING = 0.105;                            /* 玻璃壁宽度：约为条高的 1/10 */
+  float rim = smoothstep(RING + 0.035, RING - 0.035, edge) * smoothstep(-0.010, 0.012, edge);
+  float bodyMask = smoothstep(0.0, 0.12, edge);
+  float bottomness = smoothstep(0.20, -0.42, uv.y);   /* 底边为 1 */
+  float topness = smoothstep(-0.20, 0.42, uv.y);      /* 顶边为 1 */
+
+  vec2 px = vec2(u_mouse.x * asp * 0.5, u_mouse.y * 0.5);
+  float nearPtr = exp(-sq((uv.x - px.x) / 0.85) * 0.7 - sq((uv.y - px.y) / 0.42) * 0.7);
+
+  /* 一、沿玻璃壁缓慢流动的宽光束：冷暖柔和过渡，不做高频彩虹噪点 */
+  float flow = 0.5 + 0.5 * sin(uv.x * 1.55 - t * 0.28 + 0.55 * sin(uv.y * 3.2 + t * 0.22));
+  float flow2 = 0.5 + 0.5 * sin(uv.x * 0.72 + t * 0.13 - uv.y * 1.6 + 1.9);
+  float band = smoothstep(0.52, 1.0, flow) * (0.62 + 0.38 * flow2);
+  float hueMix = smoothstep(-0.42, 0.42, uv.y + 0.30 * sin(uv.x * 1.15 - t * 0.18));
+  vec3 bandCol = mix(vec3(0.55, 0.68, 0.66), vec3(0.82, 0.72, 0.56), hueMix);
+  vec3 L = bandCol * band * (0.20 + 0.10 * hover + 0.10 * nearPtr * hover) * rim;
+
+  /* 二、玻璃内部很淡的流动水光：宽而缓，透过玻璃才看得见 */
+  float wash = 0.5 + 0.5 * sin(uv.x * 2.1 - t * 0.17 + uv.y * 2.4 + 0.8);
+  float wash2 = 0.5 + 0.5 * sin(uv.x * 0.9 + t * 0.11 - uv.y * 1.7 + 2.2);
+  L += mix(vec3(0.36, 0.52, 0.52), vec3(0.58, 0.52, 0.40), hueMix)
+       * pow(wash * wash2, 2.2) * (0.030 + 0.018 * hover) * bodyMask;
+
+  /* 三、外沿镜面亮线：R/G/B 只错开约 1px，形成极细的棱镜彩边 */
+  float outerPos = 0.017;
+  vec3 eo = vec3(edge + 0.004, edge, edge - 0.004);
+  vec3 outer = vec3(exp(-sq((eo.x - outerPos) / 0.014)),
+                    exp(-sq((eo.y - outerPos) / 0.014)),
+                    exp(-sq((eo.z - outerPos) / 0.014)));
+  float ang = 0.42 + 0.32 * bottomness + 0.20 * topness + 0.10 * sin(uv.x * 1.4 - t * 0.2);
+  L += outer * vec3(0.96, 0.95, 0.92) * (0.26 + 0.08 * hover + 0.10 * nearPtr * hover) * (0.50 + 0.50 * ang);
+
+  /* 四、内壁折射细线：底边的厚玻璃唇边最明显 */
+  float innerPos = RING - 0.030;
+  vec3 ei = vec3(edge + 0.003, edge, edge - 0.003);
+  vec3 inner = vec3(exp(-sq((ei.x - innerPos) / 0.017)),
+                    exp(-sq((ei.y - innerPos) / 0.017)),
+                    exp(-sq((ei.z - innerPos) / 0.017)));
+  L += inner * mix(vec3(0.68, 0.79, 0.80), vec3(0.88, 0.80, 0.67), hueMix)
+       * (0.14 + 0.12 * bottomness + 0.06 * hover);
+
+  /* 五、顶部窗光 */
+  float topGloss = exp(-sq((edge - 0.050) / 0.040)) * topness;
+  L += vec3(0.90, 0.94, 0.92) * topGloss * (0.08 + 0.04 * hover) * rim;
+
+  /* 六、常驻的斜向玻璃反光，缓慢扫过整块玻璃 */
+  vec2 sdir = normalize(vec2(0.86, 0.51));
+  float sc = dot(uv, sdir);
+  float sheenPos = mod(t * 0.030, 2.4) - 1.2;
+  float sheen = exp(-sq((sc - sheenPos) / 0.17));
+  L += vec3(0.86, 0.92, 0.90) * sheen * (0.040 + 0.020 * hover) * bodyMask;
+
+  /* 七、底部唇边的一层冷暖折射光 */
+  float lip = exp(-sq((uv.y + 0.455) / 0.032)) * smoothstep(0.012, 0.06, edge);
+  L += mix(vec3(0.66, 0.80, 0.82), vec3(0.90, 0.80, 0.62), 0.5 + 0.5 * sin(uv.x * 1.3 - t * 0.22))
+       * lip * (0.10 + 0.08 * hover);
+
+  /* 八、指针附近的玻璃壁反光 */
+  L += vec3(0.92, 0.93, 0.88) * nearPtr * (0.10 + 0.12 * hover) * rim;
+
+  L *= intro;
+
+  /* 细颗粒只落在有高光的地方 */
+  float frame = floor(t * 12.0);
+  float grain = (hash21(frag + vec2(frame * 7.31, frame * 3.17)) - 0.5) * 0.014;
+  float a = clamp(max(L.r, max(L.g, L.b)), 0.0, 1.0);
+  L *= 1.0 + grain * step(0.015, a);
+  gl_FragColor = vec4(max(L, 0.0), a);
+}`;
+
+  function compile (type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error('[nav-glass] shader compile error:', gl.getShaderInfoLog(sh));
+      return null;
+    }
+    return sh;
+  }
+  const vs = compile(gl.VERTEX_SHADER, VERT);
+  const fs = compile(gl.FRAGMENT_SHADER, FRAG);
+  if (!vs || !fs) { nav.classList.add('nav-plain'); return; }
+
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.error('[nav-glass] program link error:', gl.getProgramInfoLog(prog));
+    nav.classList.add('nav-plain');
+    return;
+  }
+  gl.useProgram(prog);
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const aPos = gl.getAttribLocation(prog, 'a_pos');
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  const U = {
+    res:   gl.getUniformLocation(prog, 'u_res'),
+    time:  gl.getUniformLocation(prog, 'u_time'),
+    mouse: gl.getUniformLocation(prog, 'u_mouse'),
+    hover: gl.getUniformLocation(prog, 'u_hover'),
+    intro: gl.getUniformLocation(prog, 'u_intro')
+  };
+
+  function resize () {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round((canvas.clientWidth || 600) * dpr));
+    const h = Math.max(1, Math.round((canvas.clientHeight || 58) * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+      gl.viewport(0, 0, w, h);
+    }
+  }
+  window.addEventListener('resize', resize, { passive: true });
+  window.addEventListener('orientationchange', resize, { passive: true });
+  if ('ResizeObserver' in window) {
+    try { new ResizeObserver(resize).observe(canvas); } catch (e) {}
+  }
+  resize();
+
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const target = { x: 0, y: 0, hover: 0 };
+  const smooth = { x: 0, y: 0, hover: 0 };
+
+  function localPointer (e) {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    target.x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+    target.y = Math.max(-1, Math.min(1, 1 - ((e.clientY - r.top) / r.height) * 2));
+  }
+  nav.addEventListener('pointerenter', function (e) { target.hover = 1; localPointer(e); }, { passive: true });
+  nav.addEventListener('pointermove', function (e) { target.hover = 1; localPointer(e); }, { passive: true });
+  nav.addEventListener('pointerleave', function () { target.hover = 0; target.x = 0; target.y = 0; }, { passive: true });
+  canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); nav.classList.add('nav-plain'); }, false);
+
+  let time = 0;
+  const introStart = performance.now();
+  let last = introStart;
+
+  function frame (now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    time += dt * (reduceMotion ? 0.25 : 1);
+    const intro = Math.min(1, (now - introStart) / 1300);
+    const ease = Math.min(1, dt * 4.5);
+    smooth.x += (target.x - smooth.x) * ease;
+    smooth.y += (target.y - smooth.y) * ease;
+    smooth.hover += (target.hover - smooth.hover) * Math.min(1, dt * 7);
+
+    if (!hidden) {
+      gl.uniform2f(U.res, canvas.width, canvas.height);
+      gl.uniform1f(U.time, time);
+      gl.uniform2f(U.mouse, smooth.x, smooth.y);
+      gl.uniform1f(U.hover, smooth.hover);
+      gl.uniform1f(U.intro, intro);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* ============================================================
+   四、卡片的液态玻璃光照层 — 每张卡片一块 WebGL 画布（透明叠加）
    只画高光、棱镜色散、流动光丝与涟漪，用 mix-blend-mode: screen 叠在内容之上
    ============================================================ */
 (function initCardGlass () {
