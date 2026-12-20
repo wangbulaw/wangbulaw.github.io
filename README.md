@@ -6,9 +6,10 @@
 - 深海背景（真实摄影素材 + 滚动下潜）：首屏是真实拍摄的落日海面与深色浪带，向下滚动时海面像水线一样升出画面，镜头贴海面入水，穿过青蓝光柱与气泡，再一路下潜到 10,935 m 的海底（挑战者深渊深度）
   - `#ocean-bg`：固定铺满视口的 DOM 分层——真实海面视频（Mixkit #33797，裁切到水线约 47% 处，首屏上方露出天空、下方为大片海面）→ 入水光柱视频（Mixkit #35659）→ 五段深水色阶（透光带 / 暮光带 / 午夜带 / 深渊带 / 超深渊带）→ NOAA 深海海床照片（约 9,150 m 起从下方浮现）；不再使用 WebGL 着色器画海面
   - `#ocean-life`：2D Canvas 粒子层，包含入水气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种真实海洋生物照片（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物
-  - 初始水线：首次进入时落在画面中间偏上（距顶部约 46%–49%，每次刷新略有高低随机），上方留出完整天空与云层；手机端首屏先展示天空与海面，大标题从水线下方开始
-- 顶部导航是一块克制的悬浮液态玻璃横条（`#nav-glass`，纯代码 WebGL 着色器）：与搜索框、卡片统一使用 Apple 式连续曲率圆角（`corner-shape: squircle`，20px）；只保留 1px 中性白轮廓线、迎光侧薄内沿提亮与一层贴壁柔光，不做色散彩边、内部水光、斜向扫光、底边唇边和指针光斑；高 52px、半透明深墨底、单色文字按钮（灵感库 / 我的收藏 / 随机 / MC），品牌区只留小印章与「灵感棱镜」字标（去掉 INSPRISM 英文副标、MC 描边方框与草方块图标、收藏数 0 时隐藏计数）；向下滚动时收起，向上滚动或回到顶部时滑回，键盘焦点进入导航时也会自动唤出
-- 顶部搜索框的外框是一圈 WebGL 片元着色器实时合成的连续圆角液态玻璃，走极简路线：只保留 1px 中性白镜面轮廓线、迎光侧薄薄一层内沿提亮，以及唯一一层贴着边缘的柔光；不做色散彩边、第二条内壁亮线、流动光束和指针光斑。框体更窄更矮，占位词缩短为「搜点什么…」，去掉右侧 `/` 按键徽标（键盘 `/` 快捷键仍然可用），中间输入区保持干净的深墨色（纯代码，无图片素材）
+  - 初始水线：首次进入时落在画面中间偏上（距顶部约 46%–49%，每次刷新略有高低随机），上方留出完整天空与云层；手机端同样先展示天空与海面
+- 首屏只保留一个居中的搜索框：已移除原来的小标、大标题、导语、主按钮、收录统计与右侧页边批注（连同其中的 MC 文字链接与「向下滚动」提示），进入页面直接看见放在视口正中央的搜索框（桌面宽 680px、高约 82px；手机端左右各留 16px）
+- 顶部导航是一块克制的悬浮液态玻璃横条（`#nav-glass`，纯代码 WebGL 着色器）：与卡片统一使用 Apple 式连续曲率圆角（`corner-shape: squircle`，20px）；只保留 1px 中性白轮廓线、迎光侧薄内沿提亮与一层贴壁柔光，不做色散彩边、内部水光、斜向扫光、底边唇边和指针光斑；高 52px、半透明深墨底、单色文字按钮（灵感库 / 我的收藏 / 随机 / MC），品牌区只留小印章与「灵感棱镜」字标（去掉 INSPRISM 英文副标、MC 描边方框与草方块图标、收藏数 0 时隐藏计数）；向下滚动时收起，向上滚动或回到顶部时滑回，键盘焦点进入导航时也会自动唤出
+- 搜索框是大圆角胶囊形（`border-radius: 999px`，着色器按半高半径画出同形状的胶囊轮廓），位于首屏正中；外框是一圈 WebGL 片元着色器实时合成的液态玻璃，走极简路线：只保留 1px 中性白镜面轮廓线、迎光侧薄薄一层内沿提亮，以及唯一一层贴着边缘的柔光；不做色散彩边、第二条内壁亮线、流动光束和指针光斑。占位词为「搜点什么…」，不带右侧 `/` 按键徽标（键盘 `/` 快捷键仍然可用），中间输入区保持干净的深墨色（纯代码，无图片素材）
 - 每张卡片也是一块纯代码合成的液态玻璃：着色器直接读取 CSS 计算出的圆角半径与 `corner-shape`，用同一套连续圆角距离场画轮廓，光晕、镜面高光带和内壁反射都严丝合缝地贴着真实裁剪边缘；左上角偏冷、右上角偏暖的角部光，配顶部窗光、缓慢扫光与斜向窗光；悬停时柔光跟着指针移动，点击时荡开一圈涟漪
 - 卡片墙是浅浅的 3D 球面：卡片居中排在一颗大球正面，JS 按每张卡片离球心的距离写入水平 / 垂直小偏角（最大 9° / 4.5°）与沿球面的后退量，卡片越多整体仍只是一段小弧面；悬停时卡片朝观众微微浮起
 - 字体系统（3 套字体分工）：`Noto Serif SC` 宋体用于主标题、分区标题、卡片与弹层标题、品牌字标；`Noto Sans SC` 用于导航、按钮、正文与说明文字；`IBM Plex Mono` 等宽字用于编号、深度数字、计数与小型标记
@@ -48,7 +49,7 @@
   - [iyinchao/liquid-glass-studio](https://github.com/iyinchao/liquid-glass-studio)（约 904★，MIT）：连续圆角 SDF 与 Apple Liquid Glass UI 的分层光照
   - [0kzh/glisse](https://github.com/0kzh/glisse)（约 2,579★，MIT）、[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)（约 7,343★，MIT）、[rdev/liquid-glass-react](https://github.com/rdev/liquid-glass-react)（约 6,976★）、[dashersw/liquid-glass-js](https://github.com/dashersw/liquid-glass-js)（约 2,018★，MIT）、[shuding/liquid-glass](https://github.com/shuding/liquid-glass)（约 1,256★）等作为折射 / 高光分层的对照
 - **本轮实现要点**
-  - **连续圆角与着色器同步**：`@supports (corner-shape: squircle)` 时导航 / 搜索框 / 卡片分别为 20 / 20 / 28px squircle（卡片内媒体 18px 同心圆角），不支持时退回普通圆角；JS 从 `getComputedStyle` 读取实际内圆角半径与 `CSS.supports('corner-shape','squircle')`，通过 `u_radius` / `u_squircle` 传给着色器。`sdGlass()` 与解析法线 `glassNormal()` 在 `sqn=1` 时用 n=4 超椭圆范数（两次 `sqrt` 代替 `pow`，性能更好），`sqn=0` 时退回圆形圆角
+  - **连续圆角与着色器同步**：`@supports (corner-shape: squircle)` 时导航 / 卡片分别为 20 / 28px squircle（卡片内媒体 18px 同心圆角），搜索框固定为 999px 胶囊形，不支持时退回普通圆角；JS 从 `getComputedStyle` 读取实际内圆角半径与 `CSS.supports('corner-shape','squircle')`，通过 `u_radius` / `u_squircle` 传给着色器。`sdGlass()` 与解析法线 `glassNormal()` 在 `sqn=1` 时用 n=4 超椭圆范数（两次 `sqrt` 代替 `pow`，性能更好），`sqn=0` 时退回圆形圆角
   - **光沿轮廓游走**：根据连续圆角距离场的解析法线，左上主光与右侧辅光随法线连续旋转；横向缓慢移动的光池再对主光加权，使亮边在轮廓上滑动
   - **边缘光学分层**（由外到内）：1px 级微弱色散发丝线（R/G/B 仅错开 ±0.45～0.5 设备像素，避免廉价彩虹边）→ 迎光侧有厚度的镜面高光带 → 冷白 / 暖白内壁反射 → 贴壁光晕与宽幅内发光；光晕全部收敛在各自玻璃壁内（搜索框不再往输入区漏光，卡片不再被 CSS 圆角裁掉高光）。搜索框与导航随后进一步做了极简版：只留一条 1px 中性白轮廓线 + 薄内沿提亮 + 一层贴壁柔光，不再叠色散、内壁第二条线与流动光束；导航同步精简为 52px 高度、纯文字入口与隐藏的零收藏计数，品牌去掉英文副标，MC 入口去掉描边方框和草方块图标
   - **交互内发光**：悬停 / 聚焦 / 指针靠近时增强对应区域的光晕与镜面高光，点击保持原有涟漪；卡片保留指针柔光、顶部窗光、扫光与各卡片自身的冷暖色调
@@ -112,7 +113,7 @@
 
 ## 站内 MC 专区（Minecraft 26.4 单人版）
 
-顶部导航的「MC 26.4」和首屏右侧的「Minecraft 26.4 单人版」链接进入 <https://wangbulaw.github.io/mc/>，在浏览器里直接启动单人版《Minecraft》（Eaglercraft 26.4 `zeus/master`）：
+顶部导航的「MC」链接进入 <https://wangbulaw.github.io/mc/>，在浏览器里直接启动单人版《Minecraft》（Eaglercraft 26.4 `zeus/master`）：
 
 - 开源选型调研过的同类项目：[chiikabu/webcraft](https://github.com/chiikabu/webcraft)（Minecraft Java 26.3 → WasmGC + WebGPU，★ 源码需自行用正版 Java 版构建，无现成可部署包）、[boingusling/eaglercraft-26.4](https://github.com/boingusling/eaglercraft-26.4)（官方 26.4 离线单文件客户端的 GitHub 镜像，最终采用）、[TheScrunkliest82/eaglercraft-versions](https://github.com/TheScrunkliest82/eaglercraft-versions)、[BeamAviation50/EaglerCraft26.4](https://github.com/BeamAviation50/EaglerCraft26.4)；官方版本清单见 <https://eaglercraft.com/downloads> 与 <https://eaglercraft.com/play>（最新 26.4：`dl/26.4/eaglercraft-26.4-d52980f1.zip`）
 - 全部运算在本机浏览器完成：WASM-GC / WebGL2 / Web Worker 集成服务器，存档存在浏览器 IndexedDB；GitHub Pages 只负责传输静态文件

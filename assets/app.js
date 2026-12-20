@@ -1767,7 +1767,6 @@ function initOceanDive () {
   const chipsBox    = $('chips');
   const emptyBox    = $('empty');
   const resultCount = $('resultCount');
-  const heroCount   = $('heroCount');
   const searchInput = $('searchInput');
   const favToggle   = $('favToggle');
   const navFav      = $('navFav');
@@ -2326,7 +2325,7 @@ function initOceanDive () {
     if (card && !card.classList.contains('card-add')) { e.preventDefault(); openModal(card.dataset.id); }
   });
 
-  [$('heroRandom'), $('navRandom')].forEach(function (btn) {
+  [$('navRandom')].filter(Boolean).forEach(function (btn) {
     btn.addEventListener('click', function () {
       if (window.lens) window.lens.rippleCenter();
       openRandom();
@@ -2362,7 +2361,6 @@ function initOceanDive () {
   else window.addEventListener('load', function () { setTimeout(prefetchHls, 1800); }, { once: true });
 
   /* ---------- 初始化 ---------- */
-  heroCount.textContent = INSPIRATIONS.length;
   renderChips();
   renderGrid();
   updateFavUI();
