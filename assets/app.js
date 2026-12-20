@@ -15,7 +15,8 @@ const INSPIRATIONS = [
     title: '吉羊·如意',
     cat: 'visual', catLabel: '视觉 · IP 设计', glass: 'warm',
     cover: 'assets/jiyang-cover-opt.jpg',
-    video: 'assets/jiyang-video.mp4',
+    video: 'assets/video/master.m3u8',
+    videoFallback: 'assets/video/fallback-360.mp4',
     note: 'assets/jiyang-note.png',
     sum: '把商周青铜器里的“羊”，做成一件羊脂玉质感的国潮 IP。',
     idea: '“羊，祥也。”《说文解字》开篇即释羊为祥。从字形到《诗经》，羊一路牵着祥、美、善、义四个文化概念，也是商周以来“丰饶”的象征。这个作品用玉雕里羊脂玉的温润材质，搭配西周至春秋战国时期文物的美术风格；再把同样寓意“吉祥如意”的商周柿蒂纹，用现代审美的几何动态重新解构，古老题材一下有了当下的呼吸感。',
@@ -2873,13 +2874,206 @@ function initOceanDive () {
     else updateFavUI();
   }
 
+  /* ---------- 弱网视频播放器：HLS 自适应码率（hls.js）+ 省流 MP4 兜底 ---------- */
+  let videoTeardown = null;
+  let hlsScriptPromise = null;
+
+  function loadHlsScript () {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (hlsScriptPromise) return hlsScriptPromise;
+    hlsScriptPromise = new Promise(function (resolve, reject) {
+      const s = document.createElement('script');
+      s.src = 'assets/vendor/hls.light.min.js';
+      s.async = true;
+      if ('fetchPriority' in s) s.fetchPriority = 'low';
+      s.onload = function () {
+        if (window.Hls) resolve(window.Hls);
+        else { hlsScriptPromise = null; reject(new Error('Hls missing')); }
+      };
+      s.onerror = function () { hlsScriptPromise = null; reject(new Error('hls.js load failed')); };
+      document.head.appendChild(s);
+    });
+    return hlsScriptPromise;
+  }
+
+  function teardownVideoPlayer () {
+    if (videoTeardown) { try { videoTeardown(); } catch (e) {} videoTeardown = null; }
+  }
+
+  function setupVideoPlayer (it) {
+    teardownVideoPlayer();
+    const v = modalMedia.querySelector('video');
+    const shell = modalMedia.querySelector('.player-shell');
+    if (!v || !shell) return;
+    const overlay = shell.querySelector('.player-overlay');
+    const tip = shell.querySelector('.player-tip');
+    const badge = shell.querySelector('.player-badge');
+    const badgeTxt = shell.querySelector('.player-badge-txt');
+    const hlsUrl = it.video;
+    const fallbackUrl = it.videoFallback || '';
+    let hls = null;
+    let fallback = false;
+    let mediaRetried = false;
+    let netRetried = false;
+    let destroyed = false;
+    let nativeMode = false;
+
+    function setOverlay (text) {
+      if (!overlay) return;
+      if (text) {
+        if (tip) tip.textContent = text;
+        overlay.hidden = false;
+      } else {
+        overlay.hidden = true;
+      }
+    }
+    function setBadge (text, weak) {
+      if (!badge) return;
+      badge.hidden = !text;
+      if (badgeTxt) badgeTxt.textContent = text || '';
+      badge.classList.toggle('weak', !!weak);
+    }
+    function levelHeight (h) {
+      const heights = [180, 240, 360, 480, 720, 1080, 1440];
+      let best = heights[0];
+      for (let i = 0; i < heights.length; i++) if (heights[i] <= h) best = heights[i];
+      return best;
+    }
+    /* 按浏览器给出的网络估计选起始档：4G 且余量足从 360p 起，网络一般或未知从 180p 秒开 */
+    function pickStartLevel () {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (!conn) return 1;
+      if (conn.saveData) return 0;
+      const et = conn.effectiveType || '';
+      const dl = Number(conn.downlink || 0);
+      const rtt = Number(conn.rtt || 0);
+      if (et === '4g' && dl >= 1.0 && rtt <= 200) return 2;
+      if (et === '4g' && dl >= 0.4 && rtt <= 400) return 1;
+      return 0;
+    }
+    function switchToFallback (text) {
+      if (fallback || destroyed) return;
+      fallback = true;
+      if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+      if (!fallbackUrl) return;
+      setBadge('省流 360P', false);
+      setOverlay(text || '已切换省流播放…');
+      v.preload = 'auto';
+      v.src = fallbackUrl;
+      try { v.load(); } catch (e) {}
+      try { const p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    }
+
+    v.addEventListener('loadedmetadata', function () { if (nativeMode) setOverlay(''); });
+    v.addEventListener('playing', function () { setOverlay(''); });
+    v.addEventListener('canplay', function () { setOverlay(''); });
+    v.addEventListener('timeupdate', function () { if (!v.paused && v.readyState >= 3) setOverlay(''); });
+    v.addEventListener('waiting', function () { if (!v.paused) setOverlay('缓冲中… 网络较慢时会自动降低清晰度'); });
+    v.addEventListener('stalled', function () { if (!v.paused && v.readyState < 3) setOverlay('网络较慢，缓冲中…'); });
+    v.addEventListener('seeking', function () { setOverlay('缓冲中…'); });
+    v.addEventListener('seeked', function () { if (v.readyState >= 3) setOverlay(''); });
+    v.addEventListener('error', function () {
+      if (!fallback && !hls) switchToFallback('播放遇到问题，已切换省流模式');
+    });
+
+    videoTeardown = function () {
+      destroyed = true;
+      if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+      try { v.pause(); } catch (e) {}
+    };
+
+    /* Safari / iOS 用系统原生 HLS；Chrome / Edge / Firefox / Android 统一走 hls.js，
+       这样初始低码率、保守降档、缓冲上限和兜底策略都由本站掌控 */
+    const ua = navigator.userAgent || '';
+    const isIOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/.test(ua);
+    if ((isIOS || isSafari) && v.canPlayType('application/vnd.apple.mpegurl')) {
+      nativeMode = true;
+      v.preload = 'metadata';
+      v.src = hlsUrl;
+      setBadge('自动画质', false);
+      setOverlay('正在加载…');
+      return;
+    }
+    if (!window.MediaSource) {
+      v.preload = 'auto';
+      switchToFallback('浏览器不支持自适应播放，已切换省流模式');
+      return;
+    }
+
+    setOverlay('正在准备弱网播放器…');
+    loadHlsScript().then(function (Hls) {
+      if (destroyed || !document.body.contains(v)) return;
+      if (!Hls || !Hls.isSupported()) { switchToFallback('已切换省流播放…'); return; }
+      hls = new Hls({
+        startLevel: pickStartLevel(),     /* 起始档按网络估计选，随后完全交给 ABR 自动升降 */
+        capLevelToPlayerSize: true,       /* 清晰度不超过播放器实际像素 */
+        abrEwmaDefaultEstimate: 420000,   /* 保守的初始带宽估计 */
+        abrBandWidthFactor: 0.82,         /* 降档留 18% 余量，弱网优先不卡 */
+        abrBandWidthUpFactor: 0.58,       /* 升档要求约 1.7 倍余量，避免反复横跳 */
+        maxBufferLength: 10,
+        maxMaxBufferLength: 24,
+        maxBufferSize: 2400000,           /* 约 2.4 MB：高清档只预取 ~13 秒，弱网低码率档可攒到 24 秒 */
+        backBufferLength: 10,
+        fragLoadingMaxRetry: 8,
+        manifestLoadingMaxRetry: 5,
+        levelLoadingMaxRetry: 5,
+        fragLoadingRetryDelay: 500,
+        manifestLoadingRetryDelay: 500,
+        levelLoadingRetryDelay: 500,
+        fragLoadingMaxRetryTimeout: 8000,
+        manifestLoadingMaxRetryTimeout: 8000,
+        levelLoadingMaxRetryTimeout: 8000
+      });
+      hls.on(Hls.Events.MEDIA_ATTACHED, function () {
+        if (hls && !destroyed) hls.loadSource(hlsUrl);
+      });
+      hls.on(Hls.Events.MANIFEST_PARSED, function () {
+        if (!destroyed) setOverlay('缓冲中… 网络较慢时会自动降低清晰度');
+      });
+      function updateLevelBadge (idx) {
+        if (!hls || !hls.levels || !hls.levels[idx]) return;
+        const h = levelHeight(hls.levels[idx].height || 0);
+        setBadge('自动画质 · ' + h + 'P', h <= 240);
+      }
+      hls.on(Hls.Events.LEVEL_SWITCHED, function (evt, data) { updateLevelBadge(data.level); });
+      hls.on(Hls.Events.FRAG_CHANGED, function () {
+        if (!hls) return;
+        const cur = hls.currentLevel > -1 ? hls.currentLevel : hls.loadLevel;
+        updateLevelBadge(cur);
+      });
+      hls.on(Hls.Events.ERROR, function (evt, data) {
+        if (!data || !data.fatal || destroyed) return;
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRetried) {
+          mediaRetried = true;
+          try { hls.recoverMediaError(); return; } catch (e) {}
+        }
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !netRetried) {
+          netRetried = true;
+          try { hls.startLoad(); return; } catch (e) {}
+        }
+        switchToFallback('网络较慢，已切换省流播放…');
+      });
+      hls.attachMedia(v);
+    }).catch(function () {
+      if (!destroyed) switchToFallback('播放器加载失败，已切换省流模式');
+    });
+  }
+
   /* ---------- 详情弹层 ---------- */
   function renderModal (it) {
     const idx = INSPIRATIONS.indexOf(it);
     currentId = it.id;
+    teardownVideoPlayer();
 
     if (it.video) {
-      modalMedia.innerHTML = '<video controls playsinline preload="metadata" poster="' + esc(it.cover) + '" src="' + esc(it.video) + '"></video>';
+      modalMedia.innerHTML =
+        '<div class="player-shell">' +
+          '<video controls playsinline preload="none" poster="' + esc(it.cover) + '"></video>' +
+          '<div class="player-badge" hidden><span class="dot"></span><span class="player-badge-txt">自动画质</span></div>' +
+          '<div class="player-overlay"><span class="player-spin"></span><span class="player-tip">正在准备弱网播放器…</span></div>' +
+        '</div>';
+      setupVideoPlayer(it);
     } else {
       modalMedia.innerHTML = '<img src="' + esc(it.cover) + '" alt="' + esc(it.title) + '">';
     }
@@ -2907,8 +3101,8 @@ function initOceanDive () {
     const it = INSPIRATIONS.find(function (x) { return x.id === id; });
     if (!it) return;
     if (modal.hidden) lastFocus = document.activeElement;
+    modal.hidden = false; /* 先显示再渲染，让播放器拿到真实布局尺寸（清晰度上限按实际像素计算） */
     renderModal(it);
-    modal.hidden = false;
     document.body.classList.add('locked');
     if (!opts.fromHash) {
       try { history.pushState({ insp: id }, '', '#insp=' + encodeURIComponent(id)); }
@@ -2921,6 +3115,7 @@ function initOceanDive () {
   function closeModal (opts) {
     opts = opts || {};
     if (modal.hidden) return;
+    teardownVideoPlayer();
     const v = modal.querySelector('video');
     if (v) { try { v.pause(); } catch (e) {} }
     modal.hidden = true;
@@ -3009,6 +3204,14 @@ function initOceanDive () {
     openModal(card.dataset.id);
   });
 
+  /* 鼠标移到卡片 / 手指碰到卡片时就开始预热播放器脚本（2G / 省流模式自动跳过） */
+  grid.addEventListener('pointerover', function (e) {
+    if (e.target.closest && e.target.closest('.card:not(.card-add)')) prefetchHls();
+  });
+  grid.addEventListener('touchstart', function (e) {
+    if (e.target.closest && e.target.closest('.card:not(.card-add)')) prefetchHls();
+  }, { passive: true });
+
   grid.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (e.target.closest('.fav-btn')) return;
@@ -3040,6 +3243,16 @@ function initOceanDive () {
   });
 
   window.addEventListener('popstate', syncFromLocation);
+
+  /* 首屏稳定后空闲预取播放器脚本；2G / 省流模式跳过，避免和内容抢带宽 */
+  function prefetchHls () {
+    if (window.Hls || hlsScriptPromise) return;
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))) return;
+    loadHlsScript().catch(function () {});
+  }
+  if (document.readyState === 'complete') setTimeout(prefetchHls, 1800);
+  else window.addEventListener('load', function () { setTimeout(prefetchHls, 1800); }, { once: true });
 
   /* ---------- 初始化 ---------- */
   heroCount.textContent = INSPIRATIONS.length;

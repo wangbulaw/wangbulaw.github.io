@@ -2,7 +2,7 @@
 
 把好设计拆开，看看它为什么好。—— 一个帮助寻找创意的灵感库站点，视觉上做成一本「深海科考手记 / 编辑部档案」。
 
-- 纯静态单页站点（`index.html` 内联 CSS、`assets/app.js` 承载脚本与内联 SVG 图标、字体自托管在 `assets/fonts/`），部署在 GitHub Pages：<https://wangbulaw.github.io/>
+- 纯静态单页站点（`index.html` 内联 CSS、`assets/app.js` 承载脚本与内联 SVG 图标、字体自托管在 `assets/fonts/`、视频转码与播放器放在 `assets/video/` 与 `assets/vendor/`），部署在 GitHub Pages：<https://wangbulaw.github.io/>
 - 深海背景（纯代码实时合成，无图片素材）：页面顶部是海面的天光、波光焦散与光柱，向下滚动即一路下潜到 10,935 m 的超深渊带，海水由灰青渐变为墨黑
   - `#ocean-bg`：WebGL 片元着色器，按深度插值水色、光柱随深度衰减、深海雾状暗流
   - `#ocean-life`：2D Canvas 粒子层，包含水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥，见下文）、海面气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种海洋生物（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物；生物与水面景物的剪影取自开源图标库 [game-icons/icons](https://github.com/game-icons/icons)，在页面里离线着色合成（见文末「开源素材与许可」）
@@ -14,7 +14,7 @@
 - 卡片墙是浅浅的 3D 球面：卡片居中排在一颗大球正面，JS 按每张卡片离球心的距离写入水平 / 垂直小偏角（最大 9° / 4.5°）与沿球面的后退量，卡片越多整体仍只是一段小弧面；悬停时卡片朝观众微微浮起
 - 字体系统（3 套字体分工）：`Noto Serif SC` 宋体用于主标题、分区标题、卡片与弹层标题、品牌字标与关于区标题；`Noto Sans SC` 用于导航、按钮、正文与说明文字；`IBM Plex Mono` 等宽字用于编号、深度数字、计数与小型标记
 - 交互：搜索框悬停时外框上靠近指针的一段变亮，聚焦时整圈外框变亮，点击时从落点沿外框荡开一圈涟漪；卡片悬停时柔光随指针移动，点击时荡开一圈涟漪并通过搜索框回应
-- 灵感库目前只收录一张真实作品卡片《吉羊·如意》，网格末尾的空白 ＋ 卡片是留给下一张灵感的位置
+- 灵感库目前只收录一张真实作品卡片《吉羊·如意》，网格末尾的空白 ＋ 卡片是留给下一张灵感的位置；详情弹层里的视频做了 5 档 HLS 自适应码率，弱网会自动降到 180P 继续流畅播放（见下文「弱网视频播放」）
 - 添加新卡片：把素材放进 `assets/`，在 `assets/app.js` 的 `INSPIRATIONS` 数组里按现有格式补一条记录即可
 
 ## 反 AI 感设计（参考高星标开源规则）
@@ -41,19 +41,55 @@
 
 - [KonghaYao/cn-font-split](https://github.com/KonghaYao/cn-font-split)（约 1,273★，中文网字计划字体分包器）：中文字体按字符集拆分、`unicode-range` 按需加载的思路
 - [fontsource/fontsource](https://github.com/fontsource/fontsource)（约 6,345★）：自托管开源字体分发包；`IBM Plex Mono` 400 / 500 直接采用其 latin 子集 woff2
-- [fonttools/fonttools](https://github.com/fonttools/fonttools)：把 `Noto Sans SC` / `Noto Serif SC` 可变字体按本站实际用到的 864 个字符裁剪为单文件 woff2（保留 100–900 / 200–900 全字重可变轴，`--desubroutinize --no-hinting`）
+- [fonttools/fonttools](https://github.com/fonttools/fonttools)：把 `Noto Sans SC` / `Noto Serif SC` 可变字体按本站实际用到的 906 个字符裁剪为单文件 woff2（保留 100–900 / 200–900 全字重可变轴，`--desubroutinize --no-hinting`）
 - [davidsonfellipe/awesome-wpo](https://github.com/davidsonfellipe/awesome-wpo)（约 9,240★）：Web 性能优化清单，用于对照检查关键渲染路径项
 
 具体做了这些改动：
 
-- **自托管字体、去掉阻塞渲染的外链样式**：此前 `<head>` 里阻塞渲染的字体 CSS 用 Chrome UA 请求约 673 KB（616 个 `@font-face` 分片）并指向第三方 CDN；现在 `Noto Serif SC`（330 KB）+ `Noto Sans SC`（251 KB）+ `IBM Plex Mono` 400/500（各约 15 KB）全部本地托管，`@font-face` 内联进 `<head>`，两套中文字体 `preload`，`font-display: swap` 先显示系统字体再切换，外链请求降为 0
-- **拆分脚本并延后执行**：内联的 163 KB 脚本移到 `assets/app.js`，`<link rel="preload" as="script">` + `<script defer>`，HTML 从约 200 KB 降到约 42 KB，首屏解析不再被脚本阻塞
+- **自托管字体、去掉阻塞渲染的外链样式**：此前 `<head>` 里阻塞渲染的字体 CSS 用 Chrome UA 请求约 673 KB（616 个 `@font-face` 分片）并指向第三方 CDN；现在 `Noto Serif SC`（约 337 KB）+ `Noto Sans SC`（约 255 KB）+ `IBM Plex Mono` 400/500（各约 15 KB）全部本地托管，`@font-face` 内联进 `<head>`，两套中文字体 `preload`，`font-display: swap` 先显示系统字体再切换，外链请求降为 0
+- **拆分脚本并延后执行**：内联脚本移到 `assets/app.js`（约 171 KB，gzip 约 58 KB），`<link rel="preload" as="script">` + `<script defer>`，HTML 从约 200 KB 降到约 44 KB（gzip 约 13 KB），首屏解析不再被脚本阻塞
 - **视觉层延后到首屏绘制之后启动**：`bootVisuals()` 用两次 `requestAnimationFrame` + `requestIdleCallback`（带 1.5 s 兜底）再编译 WebGL 着色器、构建生物精灵并启动海面 / 玻璃循环，先让标题与正文完成首帧绘制
 - **自适应画质与按需渲染**：海面着色器根据真实帧间隔每 40 帧调整一次 `renderScale`（0.62–1.0），首帧开始即监控；海面与 2D 粒子层初始 DPR 上限由 2 降到 1.5，并分别封顶 240 万像素；搜索框 / 导航 / 卡片玻璃 DPR 上限同样为 1.5；搜索框与导航玻璃在离屏（`IntersectionObserver`）、导航收起或标签页隐藏时完全跳过着色器绘制；卡片玻璃在后台标签页暂停
 - **减少每帧布局读取与样式写入**：滚动高度改为缓存值（`ResizeObserver` 触发更新），不再每帧读 `document.scrollHeight`；深度计圆点位置只在变化时写 `style.top`
 - **压缩封面图**：`assets/jiyang-cover.jpg` 1988×1491 / 306 KB 生成为 `assets/jiyang-cover-opt.jpg` 900×675 / 85 KB（约 −72%），并加 `loading="lazy" decoding="async" fetchpriority="low"`
 
 本机无头 Chrome 实测（1600×900，本地 HTTP，修改前后同一环境）：FCP 1,368 ms → 684 ms；DOMContentLoaded 1,610 ms → 89 ms；`load` 1,716 ms → 109 ms；首屏阻塞的外部样式请求由 1 个（673 KB CSS）降为 0；DPR=2 时海面 / 粒子画布由 3200×1800 降到 2066×1162，rAF 中位帧间隔保持 16.7 ms。注：GitHub Pages 本身的 TTFB 受网络线路影响，无法通过前端代码改变。
+
+## 弱网视频播放（HLS 自适应码率）
+
+详情弹层里的《吉羊·如意》原是一个 15 MB 的单文件 MP4（约 2 Mbps、关键帧稀疏），弱网下只能干等且无法降质。现在改为 **多码率 HLS 自适应流 + 兜底 MP4**，让 200–500 kbps 的差网络也能边下边播：
+
+- 播放器采用 GitHub 上星标最高的 HLS 播放库 [video-dev/hls.js](https://github.com/video-dev/hls.js)（约 17,100★，Apache-2.0）的 **1.7.5 light 构建**（`assets/vendor/hls.light.min.js`，原始 389 KB / gzip 约 120 KB，许可文件同目录 `hls.js.LICENSE.txt`）
+  - 不占首屏：页面 `load` 后空闲时低优先级预取；鼠标悬停 / 手指触摸到视频卡片时也会提前预热；`saveData` 或 2G 网络跳过预取
+  - Chrome / Edge / Firefox / Android 用 hls.js（MSE）接管，保证起始码率、缓冲上限与升降档策略可控；Safari 与 iOS 浏览器走原生 HLS 播放
+  - 关闭弹层即销毁 hls.js 实例并停止后续分片请求
+- 用 `ffmpeg` 8.0.1 把源视频转成 5 档码率（2 秒分片、每档 31 段、独立关键帧、VOD，总约 25.4 MB 放在 `assets/video/`，源文件 `assets/jiyang-video.mp4` 保留不再被页面引用）：
+
+| 档位 | 分辨率 | 实测视频+音频码率 | 2 秒分片 | 整段 60 秒流量 |
+| --- | --- | --- | --- | --- |
+| 180P | 320×180 | 约 145 kbps | 约 34–48 KB | 约 1.0 MB |
+| 240P | 426×240 | 约 286 kbps | 约 70–100 KB | 约 2.0 MB |
+| 360P | 640×360 | 约 482 kbps | 约 100–170 KB | 约 3.5 MB |
+| 480P | 854×480 | 约 749 kbps | 约 160–275 KB | 约 5.4 MB |
+| 720P | 1280×720 | 约 1,275 kbps | 约 230–440 KB | 约 9.1 MB |
+
+  另转了一份 `assets/video/fallback-360.mp4`（360P，3.3 MB，faststart），在 hls.js 脚本加载失败、不支持 MSE 或多次重试仍失败时自动接管，原生 `<video>` 直接播放。
+- 起始档位按 Network Information API 的估计选择，随后完全交给 ABR 根据实测速度自动升降档：4G 且吞吐 ≥ 1 Mbps、RTT ≤ 200 ms 从 360P 起；4G 且 ≥ 0.4 Mbps 从 240P 起；3G / 2G / 省流 / 无网络信息一律从 180P 秒开
+- 策略偏保守：`abrEwmaDefaultEstimate 420 kbps`、升档阈值 `abrBandWidthUpFactor 0.58`（要留足约 1.7 倍余量才升档）、最多预取 24 秒且缓冲不超过 2.4 MB、分片最多重试 8 次；`MEDIA_ERROR` 先 `recoverMediaError()`、`NETWORK_ERROR` 先 `startLoad()`，仍失败再切兜底 MP4
+- 播放器界面：左上角画质角标实时显示 `自动画质 · 360P`（≤ 240P 时圆点转为琥珀色提示网络较弱）；缓冲时显示「缓冲中… 网络较慢时会自动降低清晰度」浮层；`preload="none"` 只在打开弹层时才请求视频
+- 视频转码由 `agent/build_hls.py` 完成，本机验证脚本为 `agent/gzip_server.py`（带 gzip 的本地静态服务）与 `agent/video_probe.mjs`（无头 Chrome + CDP 网络节流）
+
+本机无头 Chrome 用 CDP 做网络节流实测（同时用本地 gzip 静态服务近似 GitHub Pages 的压缩传输；桌面 1600×900，除标注外为预热后打开弹层）：
+
+| 场景 | 画质变化 | 结果 |
+| --- | --- | --- |
+| 正常网络（无节流） | 360P 起播 → 720P | 4 秒内播完 3.95 秒，0 次缓冲，缓冲水位约 18 秒 |
+| 500 kbps / RTT 300 ms | 180P 起播 → 240P | 9 秒内播完 8.96 秒，0 次缓冲 |
+| 250 kbps / RTT 600 ms | 全程 180P | 10 秒内播完 9.61 秒，仅开头缓冲 1 次 |
+| 播放中从高速突降到 200 kbps / RTT 600 ms | 先用满 720P 的缓冲，后续分片自动切到 180P | 16 秒内播完 15.95 秒，0 次缓冲 |
+| 拦截 hls.js 脚本（模拟加载失败） | 自动切换 `fallback-360.mp4` | 360P 正常播放，0 次缓冲 |
+
+注：真实手机弱网、Safari / iOS 原生 HLS 路径尚未在真机验证；若整个页面首次打不开，瓶颈在 GitHub Pages 的线路延迟与首屏资源，与视频播放器无关。
 
 ## 站内 MC 专区（Minecraft 26.4 单人版）
 
@@ -148,3 +184,8 @@
 | 海鸥 | `delapouite/seagull.svg` | Delapouite | 染色，改为浮在水面随波轻晃的小海鸥，带倒影 |
 
 所有原件均未以位图形式分发：`assets/app.js` 内联了去掉底色后的 SVG 路径字符串（`ICON_SVG`），页面加载时转成 `data:image/svg+xml` 图片，在离屏 Canvas 上作为 alpha 蒙版染色并生成精灵；整个着色、发光、倒影、耳鳍 / 支鳍 / 冠环 / 发光点等均为页面运行时纯代码合成，没有使用图片生成模型。
+
+## 开源软件与许可（视频播放）
+
+- **[video-dev/hls.js](https://github.com/video-dev/hls.js)** 1.7.5（Apache-2.0）：`assets/vendor/hls.light.min.js` 取自 npm 官方包 `hls.js@1.7.5` 的 `dist/hls.light.min.js`，未修改；完整许可见 `assets/vendor/hls.js.LICENSE.txt`
+- 视频转码使用 `ffmpeg` 8.0.1（仅作为构建工具在本机使用，不随站点分发）；HLS 分片与兜底 MP4 均由用户提供的《吉羊·如意》原视频生成

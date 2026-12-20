@@ -473,6 +473,17 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 .modal-media{position:relative;aspect-ratio:16/9;background:#081012;overflow:hidden;}
 .modal-media img{width:100%;height:100%;object-fit:cover;display:block;}
 .modal-media video{width:100%;height:100%;object-fit:contain;background:#000;display:block;}
+/* 弱网自适应播放器：HLS 自动码率 + 缓冲 / 画质提示 */
+.player-shell{position:absolute;inset:0;background:#000;}
+.player-badge{position:absolute;top:12px;left:12px;z-index:3;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(4,12,14,.62);border:1px solid rgba(244,240,228,.16);color:rgba(244,240,228,.86);font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;pointer-events:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+.player-badge[hidden]{display:none;}
+.player-badge .dot{width:5px;height:5px;border-radius:50%;background:#7fd6b4;box-shadow:0 0 7px rgba(127,214,180,.8);flex:0 0 auto;}
+.player-badge.weak .dot{background:var(--amber);box-shadow:0 0 7px rgba(230,179,106,.8);}
+.player-overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;display:inline-flex;align-items:center;gap:9px;max-width:90%;padding:7px 14px;border-radius:999px;background:rgba(4,12,14,.72);border:1px solid rgba(244,240,228,.14);color:rgba(244,240,228,.92);font-family:var(--sans);font-size:12.5px;letter-spacing:.03em;white-space:nowrap;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);}
+.player-overlay[hidden]{display:none;}
+.player-spin{width:12px;height:12px;border-radius:50%;border:1.6px solid rgba(244,240,228,.28);border-top-color:rgba(244,240,228,.9);animation:pspin .8s linear infinite;flex:0 0 auto;}
+@keyframes pspin{to{transform:rotate(360deg)}}
+@media (max-width:560px){.player-overlay{font-size:11.5px;padding:6px 11px;}.player-badge{top:8px;left:8px;font-size:9.5px;padding:4px 8px;}}
 .modal-body{padding:30px 36px 34px;}
 .modal-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
 .modal-meta .tag{background:var(--ink);color:var(--paper);border:0;border-radius:2px;}
