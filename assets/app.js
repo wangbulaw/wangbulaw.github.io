@@ -53,14 +53,14 @@ function initSearchGlass () {
 
 uniform vec2  u_res;      // 画布像素尺寸
 uniform float u_time;
-uniform vec2  u_mouse;    // 指针在搜索框内的位置（-1..1）
+uniform vec2  u_mouse;    // 保留接口（极简版不做指针光斑）
 uniform float u_hover;    // 悬停强度 0..1
 uniform float u_focus;    // 聚焦强度 0..1
 uniform float u_pulse;    // 点击 / 输入时的脉冲
-uniform vec4  u_ripple;   // x, y, startTime, strength（uv 坐标：高度 = 1）
+uniform vec4  u_ripple;   // 保留接口（极简版不画涟漪）
 uniform float u_intro;
 uniform float u_radius;   // 内圆角半径（以搜索框高度为 1，由 CSS 计算值换算）
-uniform float u_squircle; // 1 = CSS corner-shape: squircle（Apple 连续曲率圆角，superellipse(2) → n=4）
+uniform float u_squircle; // 1 = CSS corner-shape: squircle（Apple 连续曲率圆角，n=4）
 
 float sq(float x){ return x * x; }
 
@@ -70,14 +70,13 @@ float hash21(vec2 p){
   return fract(p.x * p.y);
 }
 
-/* 与 CSS 同一形状的圆角距离场：sqn=0 为普通圆角，sqn=1 为连续曲率圆角（n=4 的超椭圆角） */
+/* 与 CSS 同一形状的圆角距离场：sqn=0 为普通圆角，sqn=1 为 n=4 超椭圆连续曲率圆角 */
 float sdGlass(vec2 p, vec2 b, float r, float sqn){
   r = max(min(r, min(b.x, b.y)), 0.0001);
   vec2 q = abs(p) - b + r;
   vec2 qp = max(q, 0.0);
   float e;
   if (sqn > 0.5) {
-    /* n=4 超椭圆：e = (x^4 + y^4)^(1/4)，用两次 sqrt 代替 pow，结果完全一致但更快 */
     float ax = qp.x * qp.x; ax *= ax;
     float ay = qp.y * qp.y; ay *= ay;
     e = sqrt(sqrt(ax + ay));
@@ -87,7 +86,7 @@ float sdGlass(vec2 p, vec2 b, float r, float sqn){
   return e + min(max(q.x, q.y), 0.0) - r;
 }
 
-/* 外法线：圆角 / 超椭圆距离场的解析梯度；圆角处法线连续旋转，镜面高光才能沿着轮廓滑过去 */
+/* 外法线：解析梯度，圆角处连续旋转，镜面光才能沿着轮廓平滑滑动 */
 vec2 glassNormal(vec2 p, vec2 b, float r, float sqn){
   r = max(min(r, min(b.x, b.y)), 0.0001);
   vec2 q = abs(p) - b + r;
@@ -95,7 +94,6 @@ vec2 glassNormal(vec2 p, vec2 b, float r, float sqn){
   vec2 g;
   if (qp.x > 0.00001 || qp.y > 0.00001) {
     if (sqn > 0.5) {
-      /* 解析梯度：de/dx = x^3 / e^3（e 为 n=4 超椭圆范数），同样用乘法代替 pow */
       float ax = qp.x * qp.x; ax *= ax;
       float ay = qp.y * qp.y; ay *= ay;
       float e = sqrt(sqrt(ax + ay));
@@ -122,106 +120,48 @@ void main(){
   float hover = clamp(u_hover, 0.0, 1.0);
   float focus = clamp(u_focus, 0.0, 1.0);
   float active = max(hover, focus);
-  float energy = 0.62 + 0.26 * active + 0.22 * u_pulse;
+  float energy = 0.80 + 0.20 * active;
 
   vec2 b = vec2(asp * 0.5, 0.5);
   float d = sdGlass(uv, b, u_radius, u_squircle);
   float edge = -d;                               /* 到外沿的内侧距离（>0 在框内） */
   vec2 nrm = glassNormal(uv, b, u_radius, u_squircle);
-
-  /* 外框：只有贴着边缘的一圈画玻璃，中间输入区完全透明 */
-  float RING = 0.175;
-  float th = clamp(edge / RING, 0.0, 1.0);
-  float rimMask = smoothstep(RING + 0.050, RING - 0.050, edge) * smoothstep(-0.006, 0.010, edge);
-  float inBody = smoothstep(RING + 0.060, RING - 0.060, edge) * smoothstep(0.0, 0.012, edge);
   float inside = smoothstep(-1.5 * px, 0.5 * px, edge);
-
-  vec2 pxp = vec2(u_mouse.x * asp * 0.5, u_mouse.y * 0.5);
-  float nearPtr = exp(-sq((uv.x - pxp.x) / 1.10) * 0.65 - sq((uv.y - pxp.y) / 0.55) * 0.65);
-  float topness = smoothstep(-0.55, 0.55, uv.y);
-
-  /* 环境光：主光在左上，辅光在右侧，光源角度缓慢摆动 → 高光沿轮廓游走 */
-  vec2 L1 = normalize(vec2(-0.52 + 0.16 * sin(t * 0.17), 0.86));
-  vec2 L2 = normalize(vec2(0.80, 0.28 - 0.12 * sin(t * 0.13 + 0.7)));
-  float nl1 = dot(nrm, L1);
-  float key = pow(max(nl1, 0.0), 3.0);           /* 宽主光 */
-  float keyS = pow(max(nl1, 0.0), 14.0);         /* 高光尖峰 */
-  float fill = pow(max(dot(nrm, L2), 0.0), 4.0); /* 右侧辅光 */
-  float opp = pow(max(dot(nrm, -L1), 0.0), 3.0); /* 对侧内反射 */
-
-  /* 光池沿横向缓慢移动：环境里的光源在玻璃轮廓上滑过，勾出轮廓 */
-  float travX = 0.34 * asp * sin(t * 0.21);
-  float trav = 0.45 + 0.55 * exp(-sq((uv.x - travX) / (0.42 * asp)));
-  float keyLit = key * trav;
-
-  /* 一、玻璃本体：克制的暗墨色，顶部略暖；越靠外沿越实 */
-  vec3 fillCol = mix(vec3(0.030, 0.050, 0.054), vec3(0.050, 0.062, 0.062), topness);
-  float fillA = inBody * (0.78 + 0.12 * (1.0 - th));
-
-  /* 二、沿框缓慢流动的宽光束：冷暖柔和过渡 */
-  float flow = 0.5 + 0.5 * sin(uv.x * 1.35 - t * 0.22 + uv.y * 1.40);
-  float flow2 = 0.5 + 0.5 * sin(uv.x * 0.65 + t * 0.11 - uv.y * 0.90 + 1.7);
-  float band = smoothstep(0.55, 1.0, flow) * (0.65 + 0.35 * flow2);
-  float hueMix = smoothstep(-0.5, 0.5, uv.y + 0.22 * sin(uv.x * 1.1 + t * 0.16));
-  vec3 bandCol = mix(vec3(0.52, 0.64, 0.68), vec3(0.84, 0.80, 0.72), hueMix);
-  vec3 L = bandCol * band * (0.10 + 0.10 * energy + 0.09 * nearPtr * hover + 0.07 * focus) * rimMask;
-
   float ex = max(edge, 0.0) / px;                /* 内缩了多少设备像素 */
 
-  /* 三、轮廓发丝线：R/G/B 沿法线各错开不到 1px，形成极细的棱镜彩边；只亮在迎光侧 */
-  vec3 hair = vec3(
-    exp(-sq((ex + 0.45 - 1.25) / 1.05)),
-    exp(-sq((ex - 1.25) / 1.05)),
-    exp(-sq((ex - 0.45 - 1.25) / 1.05)));
-  hair *= smoothstep(-0.6, 0.6, ex);
-  L += hair * vec3(0.985, 0.995, 1.0)
-       * (0.085 + 0.82 * keyLit + 0.16 * keyS + 0.24 * fill) * energy;
+  /* 极简光照：一束缓慢摆动的主光 + 横向缓慢游走的光池，只负责勾出一条干净的轮廓 */
+  vec2 L1 = normalize(vec2(-0.50 + 0.12 * sin(t * 0.16), 0.86));
+  float nl1 = dot(nrm, L1);
+  float key = pow(max(nl1, 0.0), 3.0);
+  float keyS = pow(max(nl1, 0.0), 18.0);
+  float opp = pow(max(dot(nrm, -L1), 0.0), 3.0);
+  float travX = 0.30 * asp * sin(t * 0.18);
+  float trav = 0.55 + 0.45 * exp(-sq((uv.x - travX) / (0.46 * asp)));
+  float keyLit = key * trav;
 
-  /* 四、主镜面高光带：苹果玻璃的亮边不是一条线，而是迎光侧一条有厚度的光带 */
-  float specBand = exp(-sq((ex - 4.0) / 3.0)) * smoothstep(0.0, 1.4, ex);
-  L += vec3(0.97, 0.99, 1.0) * specBand
-       * (0.035 + 0.34 * keyLit + 0.09 * fill + 0.08 * keyS) * energy;
+  /* 一、1px 干净的镜面轮廓线：单层中性白，不拆 RGB，避免花哨彩边 */
+  vec3 rimCol = vec3(0.94, 0.98, 1.0);
+  float rim = exp(-sq((ex - 0.9) / 0.85)) * smoothstep(-0.5, 0.6, ex);
+  vec3 L = rimCol * rim * (0.09 + 0.72 * keyLit + 0.16 * keyS + 0.16 * opp) * energy;
+  L += rimCol * rim * (0.05 * active + 0.08 * u_pulse);
 
-  /* 五、内壁反射：玻璃厚度里的第二条光，迎光侧偏冷、对侧（右下）偏暖 */
-  float innerLine = exp(-sq((ex - 9.0) / 3.0));
-  vec3 menCol = mix(vec3(0.78, 0.90, 1.0), vec3(1.0, 0.95, 0.86), clamp(0.5 + 0.5 * nrm.x + 0.15 * nrm.y, 0.0, 1.0));
-  L += menCol * innerLine * (0.026 + 0.08 * keyLit + 0.14 * opp + 0.06 * fill) * energy;
+  /* 二、迎光侧很薄的一层内沿提亮：有厚度，但不再叠第二条内壁亮线 */
+  float lift = exp(-sq((ex - 3.2) / 2.6)) * smoothstep(0.0, 1.2, ex);
+  L += vec3(0.95, 0.98, 1.0) * lift * (0.022 + 0.18 * keyLit + 0.05 * keyS) * energy;
 
-  /* 六、贴壁光晕：从轮廓向内扩散的柔和光，迎光侧更亮；交互时整圈亮起来 */
-  float rimGlow = smoothstep(RING + 0.11, RING - 0.02, edge);
-  float halo = exp(-max(edge, 0.0) / 0.105) * smoothstep(-0.008, 0.018, edge) * rimGlow;
-  float wide = exp(-max(edge, 0.0) / 0.27) * smoothstep(0.0, 0.04, edge) * rimGlow;
-  vec3 haloCol = mix(vec3(0.80, 0.92, 1.0), vec3(1.0, 0.96, 0.90), clamp(0.5 + 0.5 * nrm.x, 0.0, 1.0));
-  L += haloCol * halo * (0.040 + 0.16 * keyLit + 0.07 * fill + 0.04 * opp) * energy;
-  L += mix(vec3(0.74, 0.87, 0.94), vec3(0.92, 0.90, 0.84), hueMix) * wide
-       * (0.012 + 0.020 * keyLit + 0.020 * active + 0.045 * u_pulse);
-
-  /* 指针在框沿上的反光 + 局部光晕 */
-  float ptrGlint = exp(-sq((uv.x - pxp.x) / 0.55)) * exp(-sq((uv.y - (pxp.y + 0.34)) / 0.28));
-  L += vec3(0.90, 0.95, 0.98) * ptrGlint * (0.12 * hover + 0.10 * focus) * (0.35 + 0.65 * key) * rimMask;
-  L += vec3(0.76, 0.90, 0.95) * nearPtr * (0.045 * hover + 0.035 * focus) * halo;
-
-  /* 点击脉冲 */
-  float rt = t - u_ripple.z;
-  if (u_ripple.w > 0.001 && rt > 0.0 && rt < 2.6) {
-    float rr = length((uv - u_ripple.xy) * vec2(0.80, 1.35));
-    float front = rt * 1.25;
-    float rip = exp(-sq((rr - front) / 0.22)) * exp(-rt * 1.6) * u_ripple.w;
-    L += vec3(0.85, 0.90, 0.90) * rip * 0.20 * rimMask;
-  }
+  /* 三、唯一一层贴壁柔光：只贴着边缘向内扩散，交互时略微增强 */
+  float halo = exp(-max(edge, 0.0) / 0.075) * smoothstep(-0.004, 0.012, edge);
+  vec3 haloCol = mix(vec3(0.78, 0.89, 0.96), vec3(0.98, 0.98, 0.95), clamp(0.5 + 0.5 * nrm.x, 0.0, 1.0));
+  L += haloCol * halo * (0.028 + 0.10 * keyLit + 0.035 * active + 0.05 * u_pulse) * energy;
 
   L *= inside * introE;
-  fillA *= introE;
 
-  /* 颗粒只落在玻璃上，输入区保持干净 */
+  /* 轻微颗粒只落在有光的地方 */
   float frame = floor(t * 12.0);
-  float grain = (hash21(frag + vec2(frame * 7.31, frame * 3.17)) - 0.5) * 0.018;
-  float alpha = clamp(fillA + max(max(L.r, max(L.g, L.b)), 0.0), 0.0, 1.0);
-  L *= 1.0 + grain * step(0.02, alpha);
-
-  vec3 premult = fillCol * fillA + L;
-  premult = min(premult, vec3(alpha));
-  gl_FragColor = vec4(max(premult, 0.0), alpha);
+  float grain = (hash21(frag + vec2(frame * 7.31, frame * 3.17)) - 0.5) * 0.012;
+  float a = clamp(max(L.r, max(L.g, L.b)), 0.0, 1.0);
+  L *= 1.0 + grain * step(0.02, a);
+  gl_FragColor = vec4(max(L, 0.0), a);
 }`;
 
   function compile (type, src) {
