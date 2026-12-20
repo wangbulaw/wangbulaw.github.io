@@ -530,7 +530,8 @@ body.locked{overflow:hidden;}
   .brand-name{font-size:16.5px;letter-spacing:.08em;}
   .brand-en,.nav-links,.nav-text{display:none;}
   .nav-cta{margin-left:auto;gap:10px;}
-  .hero{padding:40px 18px 44px;}
+  /* 手机端水线在画面约 38%–41% 处：首屏先留出整片天空与水上景物，标题从水线下方开始 */
+  .hero{padding:calc(36vh - 30px) 18px 44px;}
   .hero h1{font-size:clamp(38px,10.5vw,54px);margin-bottom:18px;}
   .lede{margin-bottom:24px;}
   .search{padding:5px 8px 5px 16px;gap:10px;margin-bottom:18px;}
@@ -1707,7 +1708,8 @@ void main(){
 
   /* ---------- 每次进站都不同的水面：水线高低 / 天色 / 太阳位置 / 水上景物 ---------- */
   const initW = window.innerWidth;
-  let surfBase = initW < 640 ? rand(0.795, 0.832) : (initW >= 1520 ? rand(0.765, 0.855) : rand(0.755, 0.785)); /* 初始水线在画面里的高度（uv.y，越大越靠上） */
+  /* 初始水线落在画面中间偏上（距顶部约 37%–42%），让首屏上方留出完整的天空 */
+  let surfBase = initW < 640 ? rand(0.565, 0.605) : (initW >= 1520 ? rand(0.555, 0.615) : rand(0.56, 0.605)); /* 水线 uv.y（越大越靠上）：0.58 ≈ 距顶部 40% */
   let surfWarm = Math.random() < 0.34 ? rand(0.62, 1) : rand(0, 0.10); /* 0 冷青白天 → 1 暖金黄昏 */
   let surfSunX = rand(0.24, 0.84);                /* 太阳 / 天光的横向位置 */
   const surfaceItems = [];
@@ -1760,11 +1762,11 @@ void main(){
       if (!wide) {
         /* 中小屏首屏是左对齐的长标题：景物只放在右侧留白、最多一个，避免压在文字后面 */
         if (count > 1) count = 1;
-        slots = [narrow ? 0.84 : 0.865];
+        slots = [0.85];
       } else if (count === 1) slots = [Math.random() < 0.5 ? gutterX : 1 - gutterX];
       else slots = [gutterX, 1 - gutterX];
       const pool = SURFACE_POOL.slice();
-      const jit = wide ? 0.004 : (narrow ? 0.010 : 0.008);
+      const jit = wide ? 0.004 : (narrow ? 0.006 : 0.008);
       for (let i = 0; i < count; i++) {
         const id = pickSurfaceKind(pool);
         for (let k = 0; k < pool.length; k++) if (pool[k].id === id) { pool.splice(k, 1); break; }
