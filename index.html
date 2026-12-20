@@ -396,21 +396,6 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 .empty[hidden]{display:none;}
 .empty p{font-family:var(--serif);font-size:16px;font-weight:500;margin-bottom:16px;letter-spacing:.03em;}
 
-/* ---------- 关于：一张压在深海上的暖白手记纸页 ---------- */
-.about{max-width:1200px;margin:0 auto;padding:0 28px 76px;position:relative;z-index:2;}
-.about-sheet{
-  background:var(--paper);color:var(--ink);border-radius:6px;padding:36px 40px 42px;
-  box-shadow:0 24px 60px rgba(0,0,0,.35);
-}
-.paper-kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:#a3432d;margin-bottom:10px;}
-.about h2{font-family:var(--serif);font-size:clamp(26px,3vw,38px);font-weight:900;letter-spacing:.04em;line-height:1.3;color:var(--ink);margin-bottom:28px;}
-.about-grid{display:grid;grid-template-columns:1.05fr 1fr 1.4fr;gap:32px;}
-.about-card{padding:14px 0 0;border-top:1px solid rgba(18,32,33,.22);background:none;border-radius:0;box-shadow:none;}
-.about-card .num{display:block;font-family:var(--mono);font-weight:500;font-size:11px;line-height:1;letter-spacing:.06em;color:#b0472f;margin-bottom:12px;}
-.about-card h3{font-family:var(--serif);font-size:19px;font-weight:700;margin:0 0 9px;letter-spacing:.04em;color:var(--ink);}
-.about-card p{font-size:13.5px;color:rgba(18,32,33,.78);line-height:1.9;font-weight:400;letter-spacing:.01em;}
-.about-card a{color:#a33f28;text-decoration:none;border-bottom:1px solid rgba(163,63,40,.4);}
-
 /* ---------- 页脚 ---------- */
 .footer{
   max-width:1200px;margin:0 auto;padding:18px 28px 36px;position:relative;z-index:2;
@@ -506,8 +491,6 @@ body.locked{overflow:hidden;}
   .hero-aside{width:100%;max-width:620px;align-self:auto;}
   .grid{gap:26px 22px;}
   .card{flex:1 1 calc(50% - 11px);width:auto;max-width:none;}
-  .about-grid{grid-template-columns:1fr 1fr;}
-  .about-card:last-child{grid-column:1 / -1;}
 }
 @media (max-width:760px){
   .nav-wrap{padding:8px 12px 0;}
@@ -530,10 +513,6 @@ body.locked{overflow:hidden;}
   .card-add{min-height:260px;}
   .chips{gap:18px;}
   .chip-fav{margin-left:0;}
-  .about{padding:0 14px 54px;}
-  .about-sheet{padding:26px 20px 28px;}
-  .about-grid{grid-template-columns:1fr;gap:22px;}
-  .about-card:last-child{grid-column:auto;}
   .footer{padding:16px 18px 52px;flex-direction:column;}
   .modal{padding:10px;}
   .modal-panel{border-radius:6px;max-height:92vh;}
@@ -592,7 +571,6 @@ body.locked{overflow:hidden;}
     </a>
     <div class="nav-links">
       <a href="#library">灵感库</a>
-      <a href="#about">关于</a>
       <button class="nav-fav" id="navFav" type="button">我的收藏 <i id="navFavCount">0</i></button>
     </div>
     <div class="nav-cta">
@@ -654,30 +632,6 @@ body.locked{overflow:hidden;}
     </div>
   </section>
 
-  <!-- ===== 关于 ===== -->
-  <section class="about" id="about" aria-labelledby="aboutTitle">
-    <div class="about-sheet">
-      <p class="paper-kicker">ABOUT / 关于这本手记</p>
-      <h2 id="aboutTitle">关于「灵感棱镜」</h2>
-      <div class="about-grid">
-        <article class="about-card reveal">
-          <span class="num">01</span>
-          <h3>它是什么</h3>
-          <p>一个用来找灵感的创意收集站。把看到的好设计拆成「它好在哪」和「你可以怎么用」，不攒玄乎的点子，只留能马上动手的东西。</p>
-        </article>
-        <article class="about-card reveal">
-          <span class="num">02</span>
-          <h3>怎么用</h3>
-          <p>在顶部搜索，或按类别筛；点开卡片看完整拆解；点 ♡ 收藏（只存在你自己的浏览器里）；没头绪时，就按「随便看一张」。想添新卡片，点灵感库末尾的 ＋。</p>
-        </article>
-        <article class="about-card reveal">
-          <span class="num">03</span>
-          <h3>页面里还有什么</h3>
-          <p>灵感库目前收了一张《吉羊·如意》，下一格空着，留给下一次发现。整页背景是一片实时生成的海：往下滑会从海面一路潜到 10,935 米，水线、天色与水面景物每次都不一样，不同深度会随机遇见海洋生物；搜索框外框与卡片是纯代码合成的液态玻璃。导航里的 MC 按钮藏着 Minecraft 26.4 单人版，在浏览器本地运行。</p>
-        </article>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer class="footer">

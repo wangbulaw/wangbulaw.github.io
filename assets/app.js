@@ -2677,7 +2677,7 @@ function initOceanDive () {
   document.addEventListener('pointerdown', function (e) {
     if (e.button !== 0) return;
     const tg = e.target;
-    if (tg && tg.closest && tg.closest('a,button,input,textarea,select,label,.card,.modal,.nav,.about-card,.search,.toast')) return;
+    if (tg && tg.closest && tg.closest('a,button,input,textarea,select,label,.card,.modal,.nav,.search,.toast')) return;
     rings.push({ x: e.clientX, y: e.clientY, life: 1 });
     if (rings.length > 4) rings.shift();
     for (let i = 0; i < sparks.length; i++) {
