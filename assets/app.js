@@ -1369,14 +1369,18 @@ function initOceanDive () {
     return Math.max(0.6, Math.min(1.25, Math.min(lw / 1440, lh / 900)));
   }
 
-  /* 深度契合度：在栖息区间中段为 1，靠近两端平滑衰减到 0；区间之外为 0 */
+  /* 深度契合度：在栖息区间中段为 1，靠近两端平滑衰减到 0；区间之外为 0。
+     浅海生物（上限 ≤ 400 m）的“遭遇区间”整体平移到入水后的第一段（约 470 m 起），
+     否则 m=0 时 fit 恒为 1，照片窗会在海面首屏（还没下潜时）就冒出来挡住海天。 */
   function depthFit (sp, m) {
-    if (m < sp.min || m > sp.max) return 0;
-    const span = sp.max - sp.min;
+    let lo = sp.min, hi = sp.max;
+    if (sp.max <= 400) { lo = 470; hi = 470 + Math.max(110, (sp.max - sp.min) * 0.9); }
+    if (m < lo || m > hi) return 0;
+    const span = hi - lo;
     const feather = Math.max(30, Math.min(span * 0.22, 420));
     let f = 1;
-    if (sp.min > 0) f *= smoothstep(sp.min, sp.min + feather, m);
-    if (sp.max < D_MAX) f *= 1 - smoothstep(sp.max - feather, sp.max, m);
+    if (lo > 0) f *= smoothstep(lo, lo + feather, m);
+    if (hi < D_MAX) f *= 1 - smoothstep(hi - feather, hi, m);
     return Math.max(0, f);
   }
 
@@ -1423,7 +1427,7 @@ function initOceanDive () {
   function spawnCreature (sp, opts) {
     opts = opts || {};
     const k = viewK();
-    const wPx = sp.w * k;
+    const wPx = sp.w * k * 0.86;
     const c = {
       id: sp.id, sp: sp, slot: sp.slot, k: k, wPx: wPx,
       ph: opts.ph != null ? opts.ph : rand(0, TAU),
