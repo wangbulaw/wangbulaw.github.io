@@ -119,6 +119,41 @@ img{max-width:100%;}
 .btn-ghost:hover{background:rgba(255,255,255,.12);border-color:var(--line-2);}
 .btn-sm{padding:9px 16px;font-size:13px;}
 
+/* ---------- MC 启动按钮（像素草方块 + 绿色液态玻璃） ---------- */
+.nav-cta{display:flex;align-items:center;gap:8px;flex:none;}
+.btn-mc{
+  position:relative;overflow:hidden;color:#f2fff5;font-weight:600;letter-spacing:.03em;
+  background:linear-gradient(135deg, rgba(64,182,104,.92), rgba(28,120,68,.90) 54%, rgba(16,76,48,.94));
+  border-color:rgba(160,255,196,.44);
+  box-shadow:inset 0 1px 0 rgba(220,255,232,.58), inset 0 -2px 0 rgba(0,0,0,.24),
+             0 10px 28px rgba(10,90,50,.40), 0 0 24px rgba(80,225,140,.16);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  text-shadow:0 1px 8px rgba(0,40,20,.55);
+}
+.btn-mc::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(118deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 34%, rgba(255,255,255,0) 68%, rgba(180,255,208,.16) 100%);
+}
+.btn-mc:hover{
+  transform:translateY(-2px);color:#fff;border-color:rgba(190,255,214,.74);
+  box-shadow:inset 0 1px 0 rgba(236,255,242,.74), 0 16px 42px rgba(20,120,65,.48), 0 0 36px rgba(94,242,154,.30);
+}
+.btn-mc:active{transform:scale(.97);}
+.btn-mc > *{position:relative;z-index:1;}
+.mc-grass{
+  position:relative;z-index:1;width:18px;height:18px;flex:none;border-radius:3px;display:inline-block;overflow:hidden;
+  background:linear-gradient(180deg,#86dc5e 0%,#62b947 36%,#8b5b37 36%,#6e4429 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.24), inset 0 2px 0 rgba(255,255,255,.26);
+  image-rendering:pixelated;
+}
+.mc-grass::before{content:"";position:absolute;left:3px;top:0;width:3px;height:100%;background:rgba(255,255,255,.20);}
+.mc-grass::after{content:"";position:absolute;left:11px;top:9px;width:4px;height:4px;background:rgba(0,0,0,.20);}
+.mc-tag{
+  font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.04em;line-height:1.2;
+  padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.16);
+}
+.btn-sm .mc-grass{width:15px;height:15px;border-radius:2px;}
+
 /* ---------- Hero ---------- */
 .hero{
   max-width:1180px;margin:0 auto;padding:86px 24px 60px;
@@ -544,7 +579,9 @@ body.locked{overflow:hidden;}
   .nav{padding:7px 8px 7px 14px;gap:8px;}
   .brand-en{display:none;}
   .nav-links{display:none;}
-  .nav .btn-sm{margin-left:auto;padding:8px 14px;font-size:12.5px;}
+  .nav-cta{margin-left:auto;}
+  .nav .btn-sm{padding:8px 12px;font-size:12.5px;}
+  .hero-meta{gap:10px;}
   .section-head{flex-direction:column;align-items:flex-start;gap:6px;}
   .count{padding-bottom:0;}
   .grid{grid-template-columns:1fr;gap:18px;}
@@ -569,6 +606,7 @@ body.locked{overflow:hidden;}
   .search svg{width:18px;height:18px;}
   .hero h1{font-size:40px;}
   .hero{padding-left:16px;padding-right:16px;}
+  #navRandom{display:none;}
 }
 
 /* ---------- 可及性 ---------- */
@@ -612,7 +650,12 @@ body.locked{overflow:hidden;}
       <button class="nav-fav" id="navFav" type="button">我的收藏 <i id="navFavCount">0</i></button>
       <a href="#about">关于</a>
     </div>
-    <button class="btn btn-ghost btn-sm" id="navRandom" type="button">✦ 随机灵感</button>
+    <div class="nav-cta">
+      <button class="btn btn-ghost btn-sm" id="navRandom" type="button">✦ 随机灵感</button>
+      <a class="btn btn-mc btn-sm" id="navMc" href="mc/" aria-label="启动 Minecraft 26.4 单人版">
+        <span class="mc-grass" aria-hidden="true"></span>MC<span class="mc-tag">26.4</span>
+      </a>
+    </div>
   </nav>
 </div>
 
@@ -632,6 +675,7 @@ body.locked{overflow:hidden;}
       </label>
       <div class="hero-meta">
         <button class="btn btn-primary" id="heroRandom" type="button">✦ 抽一张灵感卡</button>
+        <a class="btn btn-mc" id="heroMc" href="mc/"><span class="mc-grass" aria-hidden="true"></span>启动 Minecraft 26.4<span class="mc-tag">单人</span></a>
         <a class="btn btn-ghost" href="#library">浏览灵感库 ↓</a>
       </div>
       <p class="hero-stat"><b id="heroCount">1</b> 条灵感正在折射中 · 下一张，等你来添</p>
@@ -677,7 +721,7 @@ body.locked{overflow:hidden;}
       <article class="glass about-card reveal">
         <span class="num">03</span>
         <h3>关于内容</h3>
-        <p>灵感库目前只收录了《吉羊·如意》一张作品卡片，其余都留白——那张空白卡片上的 ＋，是留给下一张灵感的位置。整页背景是一片纯代码实时合成的海：从海面波光一路下潜到 10,935 米的超深渊带，越往下越暗；每次进站，水线高低、天色与太阳位置都不一样，水面上有时漂着冰山、小帆船、渔船或灯塔，有时什么都没有；不同深度还藏着不同的海洋生物，它们随机出现、有时什么也遇不到，要碰运气；搜索框的外框与每张卡片的液态玻璃外壳同样由 WebGL 着色器实时渲染。</p>
+        <p>灵感库目前只收录了《吉羊·如意》一张作品卡片，其余都留白——那张空白卡片上的 ＋，是留给下一张灵感的位置。整页背景是一片纯代码实时合成的海：从海面波光一路下潜到 10,935 米的超深渊带，越往下越暗；每次进站，水线高低、天色与太阳位置都不一样，水面上有时漂着冰山、小帆船、渔船或灯塔，有时什么都没有；不同深度还藏着不同的海洋生物，它们随机出现、有时什么也遇不到，要碰运气；搜索框的外框与每张卡片的液态玻璃外壳同样由 WebGL 着色器实时渲染。顶部导航的「MC」与首屏的「启动 Minecraft 26.4」按钮会进入站内的 MC 专区：Eaglercraft 26.4 单人版在浏览器本地运行，存档留在本机，站点只负责传输静态文件。</p>
       </article>
     </div>
   </section>

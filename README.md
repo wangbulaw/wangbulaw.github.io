@@ -14,6 +14,16 @@
 - 灵感库目前只收录一张真实作品卡片《吉羊·如意》，网格末尾的空白 ＋ 卡片是留给下一张灵感的位置
 - 添加新卡片：把素材放进 `assets/`，在 `index.html` 的 `INSPIRATIONS` 数组里按现有格式补一条记录即可
 
+## 站内 MC 专区（Minecraft 26.4 单人版）
+
+顶部导航的「MC 26.4」和首屏的「启动 Minecraft 26.4」按钮进入 <https://wangbulaw.github.io/mc/>，在浏览器里直接启动单人版《Minecraft》（Eaglercraft 26.4 `zeus/master`）：
+
+- 开源选型调研过的同类项目：[chiikabu/webcraft](https://github.com/chiikabu/webcraft)（Minecraft Java 26.3 → WasmGC + WebGPU，★ 源码需自行用正版 Java 版构建，无现成可部署包）、[boingusling/eaglercraft-26.4](https://github.com/boingusling/eaglercraft-26.4)（官方 26.4 离线单文件客户端的 GitHub 镜像，最终采用）、[TheScrunkliest82/eaglercraft-versions](https://github.com/TheScrunkliest82/eaglercraft-versions)、[BeamAviation50/EaglerCraft26.4](https://github.com/BeamAviation50/EaglerCraft26.4)；官方版本清单见 <https://eaglercraft.com/downloads> 与 <https://eaglercraft.com/play>（最新 26.4：`dl/26.4/eaglercraft-26.4-d52980f1.zip`）
+- 全部运算在本机浏览器完成：WASM-GC / WebGL2 / Web Worker 集成服务器，存档存在浏览器 IndexedDB；GitHub Pages 只负责传输静态文件
+- 客户端以 gzip 压缩后切成 3 段存放于 `assets/mc/eaglercraft-26.4.bin.part{1,2,3}`（共 61,783,629 字节，解压后 81,970,241 字节）；`mc/index.html` 是启动/加载页，并行拉取三段 → 校验 SHA-256 → `DecompressionStream('gzip')` 解压 → 写入页面启动游戏，成功后压缩段缓存在 Cache Storage（`insprism-mc-26.4-v1`），再次进入无需重新下载
+- 跨源隔离：Eaglercraft 26.4 的本地存档 / 集成服务器需要 `COOP: same-origin` + `COEP: require-corp`；GitHub Pages 不能自定义响应头，因此 `mc/coi-serviceworker.js`（改自 [gzuidhof/coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) v0.1.7，MIT）用 Service Worker 给 `/mc/` 的导航响应补上这两个头。**首次访问 `/mc/` 会自动刷新一次**完成接管，之后直接进入游戏
+- 建议用桌面版新版 Chrome / Edge / Safari 打开，并预留约 60 MB 首次下载流量（仅首次；解压和运行都在本机，不需要登录或联网游戏服务）
+
 ## 深海背景的参考思路
 
 调研 GitHub 上同类项目后，借鉴了它们的公开做法并全部手写实现：

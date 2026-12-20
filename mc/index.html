@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minecraft 26.4 · 启动中 — 灵感棱镜</title>
+<meta name="description" content="在浏览器里启动 Minecraft（Eaglercraft 26.4 单人离线版）：WASM-GC 本地运算，站点只负责传输压缩后的静态文件。">
+<meta name="theme-color" content="#031420">
+<!-- 通过 Service Worker 给 /mc/ 加上 COOP/COEP 响应头，启用跨源隔离（26.4 的本地存档 / 集成服务器需要） -->
+<script src="./coi-serviceworker.js"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23051a2a'/%3E%3Cpath d='M32 8 54 20 32 32 10 20Z' fill='%2374d95b'/%3E%3Cpath d='M10 20 32 32v24L10 44Z' fill='%2394683d'/%3E%3Cpath d='M54 20 32 32v24l22-12Z' fill='%236d4726'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
+<link rel="preconnect" href="https://sf3-scmcdn-cn.feishucdn.com" crossorigin>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Cormorant+Garamond:ital,wght@1,600&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+SC:wght@300;400;500;700&amp;family=Noto+Serif+SC:wght@500;700;900&amp;family=Outfit:wght@300;400;500;600;700&amp;display=swap">
+<style>
+:root{
+  --ink:#f5f7fa;--ink-2:rgba(232,242,250,.72);--ink-3:rgba(232,242,250,.46);
+  --line:rgba(255,255,255,.12);--line-2:rgba(255,255,255,.24);
+  --cyan:#7de3ff;--green:#8af59a;--amber:#ffc470;
+  --sans:"Outfit","Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+  --serif:"Noto Serif SC","Songti SC","STSong","Source Han Serif SC","SimSun",serif;
+  --mono:"JetBrains Mono","Noto Sans SC",ui-monospace,"SFMono-Regular",Consolas,monospace;
+  --display:"Cormorant Garamond","Noto Serif SC",Georgia,"Times New Roman",serif;
+  --ease:cubic-bezier(.22,.8,.24,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{
+  color:var(--ink);font-family:var(--sans);line-height:1.6;background:#020910;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:hidden;
+}
+a{color:inherit;}
+::selection{background:rgba(125,227,255,.3);color:#fff;}
+
+/* 深海 + 像素气泡背景 */
+.bg{
+  position:fixed;inset:0;z-index:0;overflow:hidden;
+  background:
+    radial-gradient(85% 55% at 50% -8%, rgba(80,196,235,.30), transparent 62%),
+    radial-gradient(55% 42% at 88% 102%, rgba(28,146,118,.24), transparent 70%),
+    radial-gradient(46% 38% at 8% 86%, rgba(255,180,90,.10), transparent 72%),
+    linear-gradient(180deg,#052536 0%,#031a2a 42%,#020c16 100%);
+}
+.bg::before{
+  content:"";position:absolute;inset:0;opacity:.55;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:64px 64px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 42%,#000 0%,transparent 74%);
+  mask-image:radial-gradient(ellipse at 50% 42%,#000 0%,transparent 74%);
+}
+.bg::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,4,10,.62) 100%);
+}
+#fx{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;}
+
+.back{
+  position:fixed;top:20px;left:22px;z-index:6;
+  display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;
+  font-size:13px;letter-spacing:.04em;text-decoration:none;color:var(--ink-2);
+  background:rgba(6,20,34,.58);border:1px solid var(--line);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 30px rgba(0,0,0,.32);
+  transition:color .25s,background .25s,border-color .25s,transform .25s var(--ease);
+}
+.back:hover{color:var(--ink);background:rgba(12,34,54,.78);border-color:var(--line-2);transform:translateY(-1px);}
+.back span[aria-hidden]{font-size:15px;line-height:1;}
+
+.stage{position:relative;z-index:3;min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:center;padding:86px 16px 34px;}
+
+.portal{
+  position:relative;width:min(680px,100%);border-radius:32px;padding:32px 38px 26px;
+  background:linear-gradient(158deg,rgba(10,31,48,.74) 0%,rgba(5,17,30,.66) 52%,rgba(4,13,24,.72) 100%);
+  border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(28px) saturate(145%);backdrop-filter:blur(28px) saturate(145%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24),inset 0 -1px 0 rgba(255,255,255,.05),0 34px 100px rgba(0,0,0,.56),0 0 0 1px rgba(125,227,255,.04);
+  overflow:hidden;
+}
+.portal::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;opacity:.72;
+  background:linear-gradient(118deg,rgba(125,227,255,.62),rgba(255,255,255,.10) 28%,rgba(255,196,112,.42) 62%,rgba(138,245,154,.52) 88%,rgba(125,227,255,.4));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+}
+.portal::after{
+  content:"";position:absolute;left:12%;right:12%;top:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);
+  animation:scan 5.6s var(--ease) infinite;
+}
+@keyframes scan{0%,100%{opacity:.15;transform:translateX(-18%)}50%{opacity:.8;transform:translateX(18%)}}
+
+.topline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:20px;}
+.badge{
+  display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;font-weight:500;
+  letter-spacing:.13em;color:rgba(214,246,255,.9);padding:6px 12px;border-radius:999px;
+  border:1px solid rgba(125,227,255,.28);background:rgba(125,227,255,.08);
+}
+.badge i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.8s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1.08)}}
+.badge-ghost{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--ink-3);}
+
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;}
+.cube-wrap{position:relative;margin:2px 0 10px;}
+.cube{
+  width:104px;height:104px;display:block;
+  filter:drop-shadow(0 18px 24px rgba(0,0,0,.55)) drop-shadow(0 0 30px rgba(124,255,164,.20));
+  animation:float 5.2s ease-in-out infinite;
+}
+.cube-wrap::after{
+  content:"";position:absolute;left:50%;bottom:-12px;width:82px;height:14px;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(124,255,164,.26),transparent 70%);filter:blur(2px);
+  animation:shadow 5.2s ease-in-out infinite;
+}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-8px) rotate(1deg)}}
+@keyframes shadow{0%,100%{opacity:.75;transform:translateX(-50%) scaleX(1)}50%{opacity:.4;transform:translateX(-50%) scaleX(.82)}}
+.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.26em;color:rgba(255,222,176,.76);margin-bottom:6px;}
+h1{
+  font-family:var(--serif);font-weight:900;font-size:clamp(36px,5.4vw,54px);line-height:1.12;letter-spacing:.01em;
+  text-shadow:0 2px 26px rgba(0,0,0,.45);
+}
+h1 em{
+  font-family:var(--display);font-style:italic;font-weight:600;font-size:1.08em;letter-spacing:.01em;
+  background:linear-gradient(135deg,#ffe3b0 0%,#ffb54d 52%,#8af5d0 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+}
+.sub{margin-top:8px;color:var(--ink-2);font-size:14px;letter-spacing:.04em;}
+
+.progress-wrap{width:100%;margin-top:26px;}
+.bar{
+  position:relative;height:9px;border-radius:999px;overflow:hidden;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.09);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.45);
+}
+.bar i{
+  position:absolute;inset:0;border-radius:inherit;transform-origin:left center;transform:scaleX(.02);
+  background:linear-gradient(90deg,#65d8ff 0%,#7ff2c3 46%,#9af58f 72%,#ffcf82 100%);
+  box-shadow:0 0 18px rgba(125,227,255,.45);
+  transition:transform .35s var(--ease);
+}
+.bar::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.32) 46%,transparent 70%);
+  background-size:220% 100%;animation:sheen 2.1s linear infinite;mix-blend-mode:screen;
+}
+@keyframes sheen{0%{background-position:180% 0}100%{background-position:-80% 0}}
+.bar-meta{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:11px;}
+#status{font-size:12.5px;color:var(--ink-2);letter-spacing:.03em;min-height:19px;}
+.pct{font-family:var(--mono);font-weight:600;font-size:15px;color:#e9fbff;font-variant-numeric:tabular-nums;letter-spacing:.02em;flex:none;}
+
+.facts{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:20px;}
+.facts span{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+  font-size:11.5px;color:var(--ink-3);letter-spacing:.03em;
+  border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);
+}
+.facts b{font-family:var(--mono);font-weight:600;font-size:11px;color:rgba(232,246,255,.82);letter-spacing:.02em;}
+
+.hint{
+  margin-top:18px;padding:11px 14px;border-radius:14px;text-align:center;
+  font-size:12.5px;color:var(--ink-2);line-height:1.7;
+  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);
+}
+.hint b{color:#d9fbff;font-weight:600;}
+.hint kbd{
+  font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:6px;color:#e8f8ff;
+  border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.28);
+}
+.credit{margin-top:16px;text-align:center;font-size:10.5px;letter-spacing:.06em;color:rgba(232,242,250,.30);}
+
+.error{
+  margin-top:18px;padding:14px 16px;border-radius:16px;text-align:center;
+  border:1px solid rgba(255,132,120,.32);background:rgba(92,26,22,.34);color:#ffd9d3;font-size:13px;
+}
+.error[hidden]{display:none;}
+.error p{margin-bottom:10px;line-height:1.65;}
+.error button{
+  font-family:var(--sans);font-size:12.5px;font-weight:500;letter-spacing:.04em;cursor:pointer;
+  padding:8px 18px;border-radius:999px;color:#1b0c08;border:0;
+  background:linear-gradient(135deg,#fff2e0,#ffd7a8);box-shadow:0 6px 18px rgba(0,0,0,.3);
+  transition:transform .2s var(--ease),box-shadow .2s;
+}
+.error button:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(0,0,0,.36);}
+
+@media (max-width:640px){
+  .back{top:12px;left:12px;padding:8px 13px;font-size:12px;}
+  .stage{padding:66px 12px 22px;}
+  .portal{padding:22px 20px 20px;border-radius:26px;}
+  .topline{margin-bottom:12px;gap:8px;}
+  .badge{font-size:10px;padding:5px 10px;letter-spacing:.1em;}
+  .badge-ghost{display:none;}
+  .cube{width:82px;height:82px;}
+  .cube-wrap{margin-bottom:6px;}
+  .sub{font-size:12.5px;}
+  .progress-wrap{margin-top:20px;}
+  .facts{margin-top:16px;gap:6px;}
+  .facts span{font-size:10.5px;padding:5px 9px;}
+  .hint{font-size:12px;padding:10px 12px;margin-top:14px;}
+  .credit{font-size:9.5px;margin-top:12px;}
+}
+@media (prefers-reduced-motion:reduce){
+  .cube,.cube-wrap::after,.bar::after,.portal::after,.badge i{animation:none !important;}
+}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<a class="back" href="../"><span aria-hidden="true">←</span> 返回灵感棱镜</a>
+
+<main class="stage">
+  <section class="portal" aria-labelledby="mcTitle">
+    <div class="topline">
+      <span class="badge"><i aria-hidden="true"></i>EAGLERCRAFT 26.4 · WASM-GC</span>
+      <span class="badge-ghost">SINGLEPLAYER · 本机运算</span>
+    </div>
+
+    <div class="hero">
+      <div class="cube-wrap" aria-hidden="true">
+        <svg class="cube" viewBox="0 0 96 96" shape-rendering="crispEdges">
+          <defs>
+            <linearGradient id="gTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a4f477"/><stop offset="1" stop-color="#59b847"/></linearGradient>
+            <linearGradient id="gL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a37040"/><stop offset="1" stop-color="#6c4524"/></linearGradient>
+            <linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c522d"/><stop offset="1" stop-color="#4a2f19"/></linearGradient>
+          </defs>
+          <polygon points="48,5 91,27.5 48,50 5,27.5" fill="url(#gTop)"/>
+          <polygon points="8,26 45,45.4 41,41 12,26.2" fill="#c8ff9f" opacity=".55"/>
+          <polygon points="5,27.5 48,50 48,93 5,70.5" fill="url(#gL)"/>
+          <polygon points="91,27.5 48,50 48,93 91,70.5" fill="url(#gR)"/>
+          <polygon points="5,27.5 48,50 48,57 5,34.5" fill="#63c64d"/>
+          <polygon points="91,27.5 48,50 48,57 91,34.5" fill="#4fac3d"/>
+          <polygon points="14,43 20,46.1 20,51.1 14,48" fill="#bb8652" opacity=".85"/>
+          <polygon points="27,66 33,69.1 33,75.1 27,72" fill="#4f3119" opacity=".8"/>
+          <polygon points="38,46 43,48.6 43,53.6 38,51" fill="#c28d58" opacity=".7"/>
+          <polygon points="12,58 17,60.6 17,65.6 12,63" fill="#57361c" opacity=".8"/>
+          <polygon points="56,58 62,54.9 62,60.9 56,64" fill="#8c5e36" opacity=".8"/>
+          <polygon points="72,49 78,45.9 78,51.9 72,55" fill="#402815" opacity=".85"/>
+          <polygon points="64,72 70,68.9 70,75.9 64,79" fill="#8c5e36" opacity=".75"/>
+          <polygon points="80,58 85,55.4 85,61.4 80,64" fill="#402815" opacity=".8"/>
+          <polygon points="40,84 45,81.4 45,87.4 40,90" fill="#8c5e36" opacity=".55"/>
+        </svg>
+      </div>
+      <p class="eyebrow">INSPRISM × MINECRAFT</p>
+      <h1 id="mcTitle">Minecraft <em>26.4</em></h1>
+      <p class="sub">浏览器里的单人方块世界 · 无需服务器 · 存档留在本机</p>
+    </div>
+
+    <div class="progress-wrap" aria-live="polite">
+      <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="fill"></i></div>
+      <div class="bar-meta">
+        <span id="status">正在准备客户端…</span>
+        <span class="pct" id="pct">0%</span>
+      </div>
+    </div>
+
+    <div class="facts">
+      <span><b>58.9 MB</b> 首次下载</span>
+      <span><b>WASM-GC</b> 本机加速</span>
+      <span><b>离线可玩</b> 缓存后断网也能打开</span>
+    </div>
+
+    <div class="hint" id="hint">进入后点击 <b>Singleplayer</b> 创建单人世界；按 <kbd>Esc</kbd> 暂停并释放鼠标。</div>
+
+    <div class="error" id="error" hidden>
+      <p id="errorText"></p>
+      <button id="retry" type="button">重新加载</button>
+    </div>
+
+    <p class="credit">Eaglercraft 26.4 (zeus/master) · 开源社区浏览器移植 · 非 Mojang 官方产品</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* Eaglercraft 26.4 离线单文件客户端（gzip 压缩后切成 3 段存放，避免单文件过大） */
+  var GZ_TOTAL = 61783629;
+  var RAW_TOTAL = 81970241;
+  var GZ_SHA256 = 'a1117bcedaed6787d4924c6feba01d715eaaa0c73fb38cc08dd30f0af69323e4';
+  var PARTS = [
+    '../assets/mc/eaglercraft-26.4.bin.part1',
+    '../assets/mc/eaglercraft-26.4.bin.part2',
+    '../assets/mc/eaglercraft-26.4.bin.part3'
+  ];
+  var CACHE_NAME = 'insprism-mc-26.4-v1';
+
+  var fillEl = document.getElementById('fill');
+  var barEl = document.getElementById('bar');
+  var statusEl = document.getElementById('status');
+  var pctEl = document.getElementById('pct');
+  var errorEl = document.getElementById('error');
+  var errorTextEl = document.getElementById('errorText');
+  var retryEl = document.getElementById('retry');
+  var hintEl = document.getElementById('hint');
+
+  var received = 0;
+  var lastShown = -1;
+  var progressRaf = 0;
+
+  function mb(n) { return (n / 1048576).toFixed(1); }
+
+  function setProgress(pct, status) {
+    if (progressRaf) { cancelAnimationFrame(progressRaf); progressRaf = 0; }
+    pct = Math.max(0, Math.min(100, pct));
+    var rounded = Math.round(pct);
+    fillEl.style.transform = 'scaleX(' + Math.max(0.015, pct / 100) + ')';
+    barEl.setAttribute('aria-valuenow', String(rounded));
+    if (rounded !== lastShown) { pctEl.textContent = rounded + '%'; lastShown = rounded; }
+    if (status) statusEl.textContent = status;
+  }
+
+  function paintProgress() {
+    progressRaf = 0;
+    var pct = Math.min(88, (received / GZ_TOTAL) * 88);
+    setProgress(pct, '正在从 GitHub Pages 传输静态客户端 · ' + mb(received) + ' / ' + mb(GZ_TOTAL) + ' MB');
+  }
+
+  function reportBytes(n) {
+    received += n;
+    if (!progressRaf) progressRaf = requestAnimationFrame(paintProgress);
+  }
+
+  function showError(err) {
+    var msg = (err && err.message) ? err.message : String(err || '未知错误');
+    errorTextEl.textContent = '启动失败：' + msg + '。请检查网络后重试，或换用新版 Chrome / Edge / Safari。';
+    errorEl.hidden = false;
+    statusEl.textContent = '加载中断';
+    hintEl.style.display = 'none';
+  }
+
+  async function openCache() {
+    try { if ('caches' in window) return await caches.open(CACHE_NAME); } catch (e) {}
+    return null;
+  }
+
+  async function fetchPart(url, cache) {
+    if (cache) {
+      try {
+        var hit = await cache.match(url);
+        if (hit) {
+          var cached = new Uint8Array(await hit.arrayBuffer());
+          if (cached.byteLength > 0) { reportBytes(cached.byteLength); return cached; }
+        }
+      } catch (e) {}
+    }
+    var lastErr = null;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        var res = await fetch(url, { cache: 'force-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var chunks = [];
+        var got = 0;
+        if (res.body && res.body.getReader) {
+          var reader = res.body.getReader();
+          for (;;) {
+            var step = await reader.read();
+            if (step.done) break;
+            chunks.push(step.value);
+            got += step.value.byteLength;
+            reportBytes(step.value.byteLength);
+          }
+        } else {
+          var whole = new Uint8Array(await res.arrayBuffer());
+          chunks.push(whole); got = whole.byteLength; reportBytes(got);
+        }
+        var out = new Uint8Array(got);
+        var off = 0;
+        for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].byteLength; }
+        if (cache) {
+          try { await cache.put(url, new Response(out, { headers: { 'Content-Type': 'application/octet-stream' } })); } catch (e) {}
+        }
+        return out;
+      } catch (e) {
+        lastErr = e;
+        if (attempt === 0) await new Promise(function (r) { setTimeout(r, 650); });
+      }
+    }
+    throw new Error('静态文件下载失败（' + (lastErr && lastErr.message ? lastErr.message : '网络错误') + '）');
+  }
+
+  function toHex(buf) {
+    var bytes = new Uint8Array(buf);
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += bytes[i].toString(16).padStart(2, '0');
+    return s;
+  }
+
+  async function boot() {
+    if (typeof DecompressionStream === 'undefined' || !window.crypto || !crypto.subtle) {
+      throw new Error('当前浏览器缺少解压能力，请使用新版 Chrome / Edge / Safari');
+    }
+    var cache = await openCache();
+    setProgress(1, '正在从 GitHub Pages 传输静态客户端…');
+    var partBuffers = await Promise.all(PARTS.map(function (u) { return fetchPart(u, cache); }));
+    var joined = new Uint8Array(GZ_TOTAL);
+    var offset = 0;
+    for (var i = 0; i < partBuffers.length; i++) { joined.set(partBuffers[i], offset); offset += partBuffers[i].byteLength; }
+    if (offset !== GZ_TOTAL) throw new Error('文件分段大小不匹配');
+
+    setProgress(90, '正在本机校验文件完整性…');
+    await new Promise(function (r) { setTimeout(r, 40); });
+    var digest = await crypto.subtle.digest('SHA-256', joined);
+    if (toHex(digest) !== GZ_SHA256) {
+      if (cache) { try { await Promise.all(PARTS.map(function (u) { return cache.delete(u); })); } catch (e) {} }
+      throw new Error('客户端校验未通过，请重试');
+    }
+
+    setProgress(94, '正在本机解压 Minecraft 26.4…');
+    await new Promise(function (r) { setTimeout(r, 40); });
+    var gzBlob = new Blob([joined], { type: 'application/gzip' });
+    var ds = new DecompressionStream('gzip');
+    var html = await new Response(gzBlob.stream().pipeThrough(ds)).text();
+    if (html.length < RAW_TOTAL - 1024 || html.indexOf('Eaglercraft') === -1) throw new Error('解压结果异常');
+
+    setProgress(99, '正在启动游戏 · 接下来由你的电脑本地运行…');
+    hintEl.innerHTML = '游戏正在本机加载 WASM-GC 运行时，通常只需几秒…';
+    await new Promise(function (r) { setTimeout(r, 140); });
+
+    /* 直接用游戏客户端文档替换当前页面，保持真实网址与同源存储，指针锁定 / 全屏更可靠 */
+    document.title = 'Minecraft 26.4';
+    try { cancelAnimationFrame(rafId); } catch (e) {}
+    document.open();
+    document.write(html);
+    document.close();
+  }
+
+  var bootStarted = false;
+  function startWhenIsolated() {
+    if (bootStarted) return;
+    if (window.crossOriginIsolated) {
+      bootStarted = true;
+      setProgress(1, '跨源隔离已就绪 · 正在准备客户端…');
+      boot().catch(function (err) { showError(err); });
+      return;
+    }
+    /* 首次访问：coi-serviceworker 注册并接管后会刷新一次页面，让响应带上 COOP/COEP 头 */
+    setProgress(1, '正在启用跨源隔离环境 · 首次访问会自动刷新一次…');
+    statusEl.textContent = '正在启用跨源隔离环境 · 首次访问会自动刷新一次…';
+    setTimeout(function () {
+      if (bootStarted) return;
+      if (window.crossOriginIsolated) { startWhenIsolated(); return; }
+      showError(new Error('浏览器未能启用跨源隔离（COOP/COEP）。请确认通过 HTTPS 访问，并使用新版 Chrome / Edge / Safari；无痕模式可能禁用 Service Worker'));
+    }, 5000);
+  }
+
+  retryEl.addEventListener('click', function () { location.reload(); });
+  startWhenIsolated();
+
+  /* 背景像素气泡（纯 Canvas 实时绘制） */
+  var canvas = document.getElementById('fx');
+  var ctx = canvas.getContext('2d');
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var W = 0, H = 0, particles = [];
+  var colors = ['125,227,255', '138,245,154', '255,196,112', '255,255,255'];
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!particles.length) {
+      var count = W < 640 ? 26 : 46;
+      for (var i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * W, y: Math.random() * H,
+          s: 2 + Math.floor(Math.random() * 4) * 2,
+          v: 6 + Math.random() * 18,
+          drift: (Math.random() - 0.5) * 8,
+          a: 0.12 + Math.random() * 0.38,
+          c: colors[Math.floor(Math.random() * colors.length)],
+          ph: Math.random() * Math.PI * 2
+        });
+      }
+    }
+  }
+  var last = performance.now();
+  var rafId = 0;
+  function tick(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (!reduced) {
+        p.y -= p.v * dt;
+        p.x += Math.sin(now / 1800 + p.ph) * p.drift * dt;
+        if (p.y < -12) { p.y = H + 12; p.x = Math.random() * W; }
+      }
+      var twinkle = 0.72 + 0.28 * Math.sin(now / 900 + p.ph);
+      ctx.fillStyle = 'rgba(' + p.c + ',' + (p.a * twinkle).toFixed(3) + ')';
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+    }
+    if (!reduced) rafId = requestAnimationFrame(tick);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  rafId = requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
