@@ -249,30 +249,6 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 .hero-cue span::after{content:"";position:absolute;left:0;top:-45%;width:1px;height:45%;background:var(--on-2);animation:cueDrop 2.6s cubic-bezier(.4,0,.2,1) infinite;}
 @keyframes cueDrop{0%{top:-45%}72%,100%{top:115%}}
 
-/* ---------- 深度计：右侧一条安静的刻度尺（不再用发光胶囊仪表） ---------- */
-.depth-gauge{
-  --dg-accent:#e6b36a;
-  position:fixed;z-index:45;right:24px;top:50%;transform:translateY(-50%);
-  width:76px;pointer-events:none;color:var(--on);font-variant-numeric:tabular-nums;
-  display:flex;flex-direction:column;align-items:flex-end;gap:4px;
-}
-.depth-gauge.zone-pop{animation:none;}
-.dg-head{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:9.5px;font-weight:400;letter-spacing:.08em;color:var(--on-3);}
-.dg-led{width:5px;height:5px;border-radius:1px;flex:none;background:var(--dg-accent);transform:rotate(45deg);transition:background .8s;}
-.dg-depth{display:flex;align-items:baseline;gap:2px;font-family:var(--mono);font-size:19px;font-weight:500;letter-spacing:-.02em;line-height:1.1;color:var(--on);}
-.dg-unit{font-family:var(--mono);font-size:10px;font-weight:400;line-height:1;color:var(--on-3);letter-spacing:0;}
-.dg-zone{font-family:var(--sans);font-size:11px;font-weight:400;letter-spacing:.04em;white-space:nowrap;color:var(--dg-accent);transition:color .8s;}
-.dg-rail{position:relative;width:1px;height:142px;margin:8px 6px 6px 0;background:rgba(244,240,228,.28);}
-.dg-rail::before{display:none;}
-.dg-tick{position:absolute;left:-3px;width:7px;height:1px;background:rgba(244,240,228,.42);}
-.dg-dot{
-  position:absolute;left:-3.5px;top:0;width:8px;height:8px;margin-top:-4px;border-radius:1px;
-  background:var(--dg-accent);transform:rotate(45deg);
-  box-shadow:0 0 0 2px rgba(4,16,20,.55);
-  transition:background .8s;
-}
-.dg-foot{font-family:var(--mono);font-size:9px;letter-spacing:.04em;color:var(--on-3);}
-
 /* ---------- 灵感库 ---------- */
 .library{max-width:1200px;margin:0 auto;padding:8px 28px 78px;position:relative;z-index:2;}
 .section-head{
@@ -520,13 +496,6 @@ body.locked{overflow:hidden;}
 .no-ocean #ocean-bg{display:none;}
 
 /* ---------- 响应式 ---------- */
-@media (max-width:1380px){
-  .depth-gauge{width:66px;right:12px;}
-  .dg-depth{font-size:16px;}
-  .dg-unit{font-size:9.5px;}
-  .dg-rail{height:112px;}
-  .dg-zone{font-size:10px;}
-}
 @media (max-width:1020px){
   .hero{grid-template-columns:minmax(0,1fr) 190px;column-gap:36px;}
   .card{--glass-blur:16px;}
@@ -574,16 +543,6 @@ body.locked{overflow:hidden;}
   .modal-source{max-width:100%;}
   .modal-actions{margin-left:0;width:100%;}
   .modal-actions .btn{flex:1;}
-  .depth-gauge{
-    top:auto;bottom:10px;left:auto;right:12px;width:auto;transform:none;
-    flex-direction:row;align-items:baseline;gap:6px;padding:4px 8px;
-    background:rgba(4,15,18,.55);border-radius:2px;
-    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-  }
-  .dg-head,.dg-rail,.dg-foot{display:none;}
-  .dg-depth{margin:0;font-size:12px;}
-  .dg-unit{font-size:9.5px;}
-  .dg-zone{margin:0;padding-left:7px;border-left:1px solid rgba(244,240,228,.24);font-size:10.5px;}
   .toast{bottom:46px;}
   .card{--glass-blur:14px;}
 }
@@ -610,21 +569,6 @@ body.locked{overflow:hidden;}
 <!-- ===== 深海背景：WebGL 海面着色器 + Canvas 粒子层，全部铺在内容最底下 ===== -->
 <canvas id="ocean-bg" aria-hidden="true"></canvas>
 <canvas id="ocean-life" aria-hidden="true"></canvas>
-
-<!-- ===== 深度计：随滚动下潜，0 → 10,935 m ===== -->
-<aside class="depth-gauge" id="depthGauge" aria-label="下潜深度">
-  <div class="dg-head"><span class="dg-led" aria-hidden="true"></span><span>下潜</span></div>
-  <div class="dg-depth"><span id="dgDepth">0</span><span class="dg-unit">m</span></div>
-  <div class="dg-zone" id="dgZone">透光带</div>
-  <div class="dg-rail" aria-hidden="true">
-    <i class="dg-tick" style="top:12%"></i>
-    <i class="dg-tick" style="top:28%"></i>
-    <i class="dg-tick" style="top:54%"></i>
-    <i class="dg-tick" style="top:72%"></i>
-    <span class="dg-dot" id="dgDot"></span>
-  </div>
-  <div class="dg-foot" aria-hidden="true">10,935</div>
-</aside>
 
 <!-- ===== 顶部导航 ===== -->
 <div class="nav-wrap" id="navWrap">

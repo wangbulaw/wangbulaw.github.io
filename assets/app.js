@@ -922,7 +922,7 @@ void main(){
    四、海面与深海 — 向下滚动即下潜（背景纯代码实时合成；生物与水面景物用开源 SVG 剪影）
    · #ocean-bg   WebGL 着色器：海面天光 → 近海 → 暮光 → 午夜 → 超深渊
    · #ocean-life 2D 画布：水面随机景物（冰山 / 帆船 / 渔船 / 灯塔 / 浮标 / 海鸥）、气泡、海雪、发光浮游生物、按深度随机偶遇的海洋生物、点击声呐涟漪
-   · #depthGauge 深度计：0 → 10,935 m（挑战者深渊），随滚动更新海层
+   滚动深度 0 → 10,935 m（挑战者深渊），只用于背景、生物与氛围，不在页面上显示深度读数；
    背景思路参考 GitHub 同类项目：The Deep Sea 的滚动下潜叙事、ABYSSAL 的深度色阶 /
    光柱衰减 / 海雪视差、Pasang 的深海生物发光分层、abyssal-garden 的零素材纯代码
    海洋、ABYSS - Life at Every Depth 的五深度带物种分布；
@@ -933,10 +933,6 @@ function initOceanDive () {
   const docEl = document.documentElement;
   const bg = document.getElementById('ocean-bg');
   const life = document.getElementById('ocean-life');
-  const gauge = document.getElementById('depthGauge');
-  const dgNum = document.getElementById('dgDepth');
-  const dgZone = document.getElementById('dgZone');
-  const dgDot = document.getElementById('dgDot');
   const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const TAU = Math.PI * 2;
 
@@ -957,13 +953,6 @@ function initOceanDive () {
       }
     }
     return STOPS[STOPS.length - 1][1];
-  }
-  function zoneAt (m) {
-    for (let i = 0; i < ZONES.length; i++) if (m < ZONES[i].max) return ZONES[i];
-    return ZONES[ZONES.length - 1];
-  }
-  function fmtMeters (n) {
-    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
   function smoothstep (a, b, x) {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -2544,7 +2533,7 @@ function initOceanDive () {
   document.addEventListener('pointerdown', function (e) {
     if (e.button !== 0) return;
     const tg = e.target;
-    if (tg && tg.closest && tg.closest('a,button,input,textarea,select,label,.card,.modal,.nav,.about-card,.search,.toast,.depth-gauge')) return;
+    if (tg && tg.closest && tg.closest('a,button,input,textarea,select,label,.card,.modal,.nav,.about-card,.search,.toast')) return;
     rings.push({ x: e.clientX, y: e.clientY, life: 1 });
     if (rings.length > 4) rings.shift();
     for (let i = 0; i < sparks.length; i++) {
@@ -2563,9 +2552,6 @@ function initOceanDive () {
   let lastT = performance.now();
   let tSec = 0;
   let glowBoost = 0;
-  let lastShownM = -1;
-  let curZone = null;
-  let lastDotTop = '';
 
   function frame (now) {
     if (document.hidden) { lastT = now; requestAnimationFrame(frame); return; }
@@ -2599,28 +2585,7 @@ function initOceanDive () {
     glowBoost = Math.min(1, glowBoost + Math.min(0.25, Math.abs(dScroll) * 0.0035));
     glowBoost *= Math.exp(-dt * 1.8);
 
-    /* 深度计 */
     const meters = depthAt(smoothP);
-    const mShown = Math.round(meters);
-    if (mShown !== lastShownM && dgNum) {
-      dgNum.textContent = fmtMeters(mShown);
-      lastShownM = mShown;
-    }
-    const zn = zoneAt(meters);
-    if (zn !== curZone) {
-      curZone = zn;
-      if (dgZone) dgZone.textContent = zn.name;
-      if (gauge) {
-        gauge.style.setProperty('--dg-accent', zn.accent);
-        gauge.classList.remove('zone-pop');
-        void gauge.offsetWidth;
-        gauge.classList.add('zone-pop');
-      }
-    }
-    if (dgDot) {
-      const dotTop = (smoothP * 100).toFixed(2) + '%';
-      if (dotTop !== lastDotTop) { lastDotTop = dotTop; dgDot.style.top = dotTop; }
-    }
 
     /* WebGL 海面 */
     if (oceanReady) {
