@@ -300,7 +300,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 
 /* ---------- 轻提示 ---------- */
 .toast{
-  position:fixed;left:50%;bottom:34px;z-index:120;max-width:calc(100vw - 32px);
+  position:fixed;left:50%;bottom:34px;z-index:120;width:max-content;max-width:calc(100vw - 32px);
   transform:translate(-50%,12px);opacity:0;pointer-events:none;
   padding:10px 16px;border-radius:3px;font-size:13px;letter-spacing:.02em;color:var(--ink);text-align:center;
   background:var(--paper);border:1px solid rgba(18,32,33,.16);box-shadow:0 14px 38px rgba(0,0,0,.42);
@@ -391,6 +391,167 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 .modal-actions .btn-ghost:hover{background:rgba(18,32,33,.06);border-color:rgba(18,32,33,.5);}
 .btn-ghost.on{color:#a33f28;border-color:rgba(163,63,40,.5);background:rgba(163,63,40,.07);}
 body.locked{overflow:hidden;}
+
+/* ---------- 记事本：浮在海面上的一整块液态玻璃手记 ---------- */
+.notes-layer{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:40px 24px;}
+.notes-layer[hidden]{display:none;}
+.notes-backdrop{position:absolute;inset:0;background:rgba(2,8,12,.52);-webkit-backdrop-filter:blur(14px) saturate(115%);backdrop-filter:blur(14px) saturate(115%);animation:fadeIn .3s ease;}
+.note-panel{
+  position:relative;width:min(1080px,100%);height:min(730px,calc(100dvh - 80px));display:flex;overflow:hidden;
+  border-radius:26px;color:var(--on);
+  background:
+    radial-gradient(90% 60% at 12% 0%, rgba(120,190,210,.12), transparent 55%),
+    radial-gradient(70% 50% at 95% 100%, rgba(230,179,106,.07), transparent 60%),
+    rgba(6,20,26,.80);
+  border:1px solid rgba(244,240,228,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.025), 0 40px 110px rgba(0,0,0,.62), 0 0 70px -24px rgba(146,202,206,.35);
+  -webkit-backdrop-filter:blur(30px) saturate(130%);backdrop-filter:blur(30px) saturate(130%);
+  animation:noteIn .38s var(--ease);
+}
+@keyframes noteIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+.note-side{
+  flex:none;width:312px;display:flex;flex-direction:column;min-height:0;padding:22px 14px 12px;
+  border-right:1px solid rgba(244,240,228,.09);
+  background:linear-gradient(180deg, rgba(3,13,18,.30), rgba(3,13,18,.16));
+}
+.note-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:0 6px;}
+.note-head h2{font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:.08em;line-height:1.2;color:var(--on);}
+.note-kicker{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--on-3);margin-top:5px;}
+.note-new{
+  flex:none;display:inline-flex;align-items:center;gap:4px;padding:7px 13px 7px 10px;border-radius:999px;border:1px solid var(--paper);
+  background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:12.5px;font-weight:500;letter-spacing:.03em;line-height:1.3;cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.6);
+  transition:background .2s,transform .2s var(--ease),border-color .2s;
+}
+.note-new svg{width:13px;height:13px;}
+.note-new:hover{background:#fbf7ec;border-color:#fbf7ec;transform:translateY(-1px);}
+.note-new:active{transform:translateY(0);}
+.note-search{position:relative;display:block;margin:16px 4px 10px;flex:none;}
+.note-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--on-3);pointer-events:none;}
+.note-search input{
+  width:100%;padding:8px 12px 8px 33px;border-radius:999px;border:1px solid rgba(244,240,228,.10);
+  background:rgba(244,240,228,.055);color:var(--on);font-family:var(--sans);font-size:12.5px;font-weight:300;letter-spacing:.02em;outline:0;
+  transition:background .2s,border-color .2s;
+}
+.note-search input::placeholder{color:var(--on-3);}
+.note-search input:focus{background:rgba(244,240,228,.09);border-color:rgba(244,240,228,.24);}
+.note-search input::-webkit-search-cancel-button{-webkit-appearance:none;}
+.note-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;padding:2px 0 8px;}
+.note-list::-webkit-scrollbar{width:5px;}
+.note-list::-webkit-scrollbar-thumb{background:rgba(244,240,228,.16);border-radius:99px;border:0;}
+.note-item{
+  width:100%;text-align:left;border:1px solid transparent;border-radius:13px;padding:10px 12px 9px;background:transparent;color:inherit;cursor:pointer;
+  display:flex;flex-direction:column;gap:3px;font-family:inherit;
+  transition:background .2s,border-color .2s,box-shadow .2s;
+}
+.note-item:hover{background:rgba(244,240,228,.055);}
+.note-item.active{background:rgba(244,240,228,.10);border-color:rgba(244,240,228,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 8px 20px rgba(0,0,0,.16);}
+.ni-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.ni-title{font-family:var(--serif);font-size:15px;font-weight:600;letter-spacing:.03em;color:var(--on);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5;}
+.ni-pin{flex:none;width:12px;height:12px;color:var(--amber);}
+.ni-snip{font-size:12px;font-weight:300;line-height:1.66;color:var(--on-3);letter-spacing:.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;}
+.ni-date{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:rgba(244,240,228,.36);margin-top:2px;}
+.note-list-empty{padding:34px 12px;text-align:center;font-size:12.5px;font-weight:300;line-height:1.9;color:var(--on-3);}
+.note-side-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 6px 2px;border-top:1px solid rgba(244,240,228,.08);font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:var(--on-3);}
+.note-side-foot button{border:0;background:none;padding:2px 0;color:var(--on-2);font-family:var(--sans);font-size:11px;letter-spacing:.03em;cursor:pointer;border-bottom:1px solid transparent;transition:color .2s,border-color .2s;}
+.note-side-foot button:hover{color:var(--on);border-bottom-color:rgba(244,240,228,.4);}
+.note-editor{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;}
+.note-top{flex:none;height:56px;padding:0 18px 0 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(244,240,228,.08);}
+.note-top-l{display:flex;align-items:center;gap:10px;min-width:0;}
+.note-back{display:none;width:32px;height:32px;margin-left:-6px;border:0;border-radius:10px;background:none;color:var(--on-2);cursor:pointer;align-items:center;justify-content:center;flex:none;}
+.note-back:hover{background:rgba(244,240,228,.08);color:var(--on);}
+.note-back svg{width:18px;height:18px;}
+.note-status{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--on-3);white-space:nowrap;}
+.note-status i{width:5px;height:5px;border-radius:50%;background:#7fd6b4;box-shadow:0 0 7px rgba(127,214,180,.7);flex:none;transition:background .2s,box-shadow .2s;}
+.note-status.saving i{background:var(--amber);box-shadow:0 0 7px rgba(230,179,106,.75);}
+.note-tools{display:flex;align-items:center;gap:2px;flex:none;}
+.note-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;margin-right:6px;border-radius:999px;background:rgba(244,240,228,.055);border:1px solid rgba(244,240,228,.07);}
+.note-seg button{border:0;background:none;padding:4px 11px;border-radius:999px;color:var(--on-3);font-family:var(--sans);font-size:11.5px;font-weight:400;letter-spacing:.04em;line-height:1.5;cursor:pointer;transition:background .2s,color .2s;}
+.note-seg button:hover{color:var(--on);}
+.note-seg button.on{background:rgba(244,240,228,.14);color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.10);}
+.note-panel.no-note .note-seg,.note-panel.no-note .note-tool{display:none;}
+.note-panel.no-note .note-status{visibility:hidden;}
+.note-tool{width:32px;height:32px;border:0;border-radius:10px;background:none;color:var(--on-2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s,color .2s;}
+.note-tool svg{width:16px;height:16px;}
+.note-tool:hover{background:rgba(244,240,228,.08);color:var(--on);}
+.note-tool.on{color:var(--amber);}
+.note-tool[disabled]{opacity:.32;pointer-events:none;}
+.note-close{width:32px;height:32px;margin-left:6px;border:0;border-radius:10px;background:none;color:var(--on-2);font-size:20px;font-weight:300;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .2s,color .2s;}
+.note-close:hover{background:rgba(244,240,228,.10);color:#fff;}
+.note-main{flex:1;min-height:0;display:flex;flex-direction:column;}
+.note-form{flex:1;min-height:0;display:flex;flex-direction:column;padding:26px 34px 0;}
+.note-form[hidden]{display:none;}
+.note-title{width:100%;border:0;background:none;outline:0;color:var(--on);font-family:var(--serif);font-size:30px;font-weight:800;letter-spacing:.03em;line-height:1.35;padding:0;caret-color:var(--amber);}
+.note-title::placeholder{color:rgba(244,240,228,.22);}
+.note-meta{display:flex;align-items:center;gap:8px;margin:9px 0 16px;font-family:var(--mono);font-size:10px;letter-spacing:.07em;color:var(--on-3);min-height:15px;}
+.note-canvas{flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid rgba(244,240,228,.10);padding-top:16px;}
+.note-body,.note-preview{flex:1;min-height:0;width:100%;}
+.note-body{
+  resize:none;border:0;background:none;outline:0;color:rgba(244,240,228,.90);
+  font-family:var(--sans);font-size:15.5px;font-weight:300;line-height:1.95;letter-spacing:.015em;caret-color:var(--amber);
+  padding:0 4px 0 0;overflow-y:auto;overscroll-behavior:contain;
+}
+.note-body::placeholder{color:rgba(244,240,228,.28);}
+.note-body[hidden],.note-preview[hidden]{display:none;}
+.note-preview{overflow-y:auto;overscroll-behavior:contain;padding-right:6px;font-size:15px;line-height:1.95;font-weight:300;color:rgba(244,240,228,.88);letter-spacing:.015em;word-break:break-word;}
+.note-preview h1,.note-preview h2,.note-preview h3,.note-preview h4{font-family:var(--serif);color:var(--on);letter-spacing:.04em;line-height:1.4;margin:1.15em 0 .5em;font-weight:700;}
+.note-preview h1{font-size:24px;}
+.note-preview h2{font-size:20px;}
+.note-preview h3{font-size:17px;}
+.note-preview h4{font-size:15.5px;}
+.note-preview > :first-child{margin-top:0;}
+.note-preview .np-empty{color:var(--on-3);font-weight:300;}
+.note-preview p{margin:0 0 .95em;}
+.note-preview ul,.note-preview ol{margin:0 0 .95em;padding-left:1.4em;}
+.note-preview li{margin:.2em 0;}
+.note-preview blockquote{margin:0 0 1em;padding:2px 0 2px 14px;border-left:2px solid rgba(230,179,106,.55);color:var(--on-2);font-family:var(--serif);}
+.note-preview code{font-family:var(--mono);font-size:.88em;padding:2px 6px;border-radius:6px;background:rgba(244,240,228,.09);color:#f2d7b0;}
+.note-preview pre{margin:0 0 1em;padding:13px 15px;border-radius:12px;background:rgba(1,8,12,.55);border:1px solid rgba(244,240,228,.09);overflow-x:auto;}
+.note-preview pre code{padding:0;background:none;color:rgba(244,240,228,.86);font-size:12.5px;line-height:1.75;}
+.note-preview a{color:var(--amber);text-decoration:none;border-bottom:1px solid rgba(230,179,106,.4);}
+.note-preview hr{border:0;border-top:1px solid rgba(244,240,228,.14);margin:1.4em 0;}
+.note-preview strong{color:var(--on);font-weight:600;}
+.note-preview em{font-style:italic;color:var(--on-2);}
+.note-preview del{color:var(--on-3);}
+.note-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0 14px;margin-top:4px;border-top:1px solid rgba(244,240,228,.08);font-size:11px;font-weight:300;color:rgba(244,240,228,.38);letter-spacing:.03em;}
+.note-foot span:last-child{font-family:var(--mono);font-size:10px;letter-spacing:.06em;}
+.note-empty-editor{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:30px;text-align:center;}
+.note-empty-editor[hidden]{display:none;}
+.ne-icon{width:54px;height:54px;border-radius:18px;display:inline-flex;align-items:center;justify-content:center;color:var(--on-2);background:rgba(244,240,228,.06);border:1px solid rgba(244,240,228,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);margin-bottom:6px;}
+.ne-icon svg{width:24px;height:24px;}
+.ne-title{font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.05em;color:var(--on);}
+.ne-sub{font-size:12.5px;font-weight:300;color:var(--on-3);line-height:1.8;max-width:280px;margin-bottom:10px;}
+.note-new-lg{padding:9px 18px 9px 14px;font-size:13px;}
+.toast button{margin-left:10px;border:0;background:none;padding:2px 0;color:var(--accent);font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.02em;cursor:pointer;border-bottom:1px solid rgba(207,74,48,.45);line-height:1.3;white-space:nowrap;}
+.toast button:hover{color:#a8371f;border-bottom-color:#a8371f;}
+@supports (corner-shape: squircle){
+  .note-panel{corner-shape:squircle;border-radius:32px;}
+}
+@media (max-width:760px){
+  .notes-layer{padding:0;}
+  .notes-backdrop{background:rgba(2,8,12,.62);}
+  .note-panel{width:100%;height:100%;height:100dvh;border-radius:0;border-left:0;border-right:0;border-bottom:0;}
+  .note-side{width:100%;border-right:0;padding:18px 12px 10px;}
+  .note-head{padding:0 8px;}
+  .note-head h2{font-size:22px;}
+  .note-editor{display:none;}
+  .note-panel[data-view="editor"] .note-side{display:none;}
+  .note-panel[data-view="editor"] .note-editor{display:flex;}
+  .note-back{display:inline-flex;}
+  .note-top{height:52px;padding:0 8px 0 10px;gap:6px;}
+  .note-status{font-size:9px;gap:5px;letter-spacing:.03em;}
+  .note-seg{margin-right:0;}
+  .note-seg button{padding:4px 9px;}
+  .note-tool{width:32px;height:32px;}
+  .note-close{margin-left:0;width:30px;}
+  .note-form{padding:20px 18px 0;}
+  .note-title{font-size:25px;}
+}
+@media (max-width:420px){
+  .note-tool{padding:0;}
+  .note-tool svg{width:15px;height:15px;}
+  .note-seg button{padding:4px 7px;font-size:11px;}
+}
 
 /* ---------- 深海背景 ---------- */
 /* ============ 海面 / 下潜背景（真实摄影素材 + 滚动下潜，固定铺满视口） ============ */
@@ -522,6 +683,7 @@ body.locked{overflow:hidden;}
     <div class="nav-links">
       <a href="#library">灵感库</a>
       <button class="nav-fav" id="navFav" type="button">我的收藏<i id="navFavCount" hidden></i></button>
+      <button class="nav-text" id="navNotes" type="button" aria-haspopup="dialog">记事本</button>
     </div>
     <div class="nav-cta">
       <button class="nav-text" id="navRandom" type="button">随机</button>
@@ -602,6 +764,69 @@ body.locked{overflow:hidden;}
       </div>
     </div>
   </div>
+</div>
+
+<!-- ===== 记事本：本地优先的浮层手记（无后端，数据只存在本机浏览器） ===== -->
+<div class="notes-layer" id="notesLayer" hidden>
+  <div class="notes-backdrop" data-notes-close></div>
+  <section class="note-panel" id="notePanel" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="notesTitle" data-view="list">
+    <aside class="note-side">
+      <header class="note-head">
+        <div>
+          <h2 id="notesTitle">记事本</h2>
+          <p class="note-kicker">NOTEBOOK · 本机</p>
+        </div>
+        <button class="note-new" id="noteNew" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建</span></button>
+      </header>
+      <label class="note-search" for="noteSearch">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+        <input id="noteSearch" type="search" placeholder="搜索记事…" autocomplete="off" spellcheck="false" aria-label="搜索记事">
+      </label>
+      <div class="note-list" id="noteList"></div>
+      <footer class="note-side-foot">
+        <span id="noteCount">共 0 则</span>
+        <button type="button" id="noteExportAll" title="把全部记事导出为 JSON 备份">导出全部</button>
+      </footer>
+    </aside>
+    <section class="note-editor" aria-label="记事编辑">
+      <header class="note-top">
+        <div class="note-top-l">
+          <button class="note-back" id="noteBack" type="button" aria-label="返回记事列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <span class="note-status" id="noteStatus"><i></i><span id="noteStatusText">已保存</span></span>
+        </div>
+        <div class="note-tools">
+          <div class="note-seg" role="group" aria-label="编辑或预览">
+            <button type="button" id="noteModeEdit" class="on" aria-pressed="true">编辑</button>
+            <button type="button" id="noteModePreview" aria-pressed="false">预览</button>
+          </div>
+          <button class="note-tool" id="notePin" type="button" title="置顶" aria-label="置顶" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path d="M12 13v7"/></svg></button>
+          <button class="note-tool" id="noteExport" type="button" title="导出 Markdown" aria-label="导出 Markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg></button>
+          <button class="note-tool" id="noteDelete" type="button" title="删除" aria-label="删除记事"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4.8h6V7"/><path d="M6.5 7l.8 12h9.4l.8-12"/><path d="M10 11v4.5M14 11v4.5"/></svg></button>
+          <button class="note-close" id="noteClose" type="button" aria-label="关闭记事本">×</button>
+        </div>
+      </header>
+      <div class="note-main">
+        <div class="note-form" id="noteForm">
+          <input class="note-title" id="noteTitle" type="text" placeholder="无标题" maxlength="120" autocomplete="off" aria-label="记事标题">
+          <p class="note-meta"><span id="noteDate"></span></p>
+          <div class="note-canvas">
+            <textarea class="note-body" id="noteBody" placeholder="写点什么…&#10;支持 Markdown：## 标题、**加粗**、- 列表、> 引用、`代码`" spellcheck="false" aria-label="记事正文"></textarea>
+            <div class="note-preview" id="notePreview" hidden></div>
+          </div>
+          <div class="note-foot">
+            <span>仅保存在这台设备的浏览器里 · 支持 Markdown</span>
+            <span id="noteFootWords">0 字</span>
+          </div>
+        </div>
+        <div class="note-empty-editor" id="noteEmpty" hidden>
+          <span class="ne-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.2L16.2 4.6a1.8 1.8 0 012.6 0l.6.6a1.8 1.8 0 010 2.6L8.2 19 4 20z"/><path d="M14.5 6.3l3.2 3.2"/></svg></span>
+          <p class="ne-title">写下第一条手记</p>
+          <p class="ne-sub">零散的念头、待办、摘抄，都只保存在这台设备里。</p>
+          <button class="note-new note-new-lg" id="noteNew2" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建记事</span></button>
+        </div>
+      </div>
+    </section>
+  </section>
 </div>
 
 <!-- 轻提示 -->

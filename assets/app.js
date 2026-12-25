@@ -1806,12 +1806,27 @@ function initOceanDive () {
   /* ---------- 轻提示 ---------- */
   const toastEl = $('toast');
   let toastTimer = null;
-  function showToast (msg) {
-    toastEl.textContent = msg;
+  function showToast (msg, actionLabel, actionFn) {
+    toastEl.textContent = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    toastEl.appendChild(span);
+    if (actionLabel && typeof actionFn === 'function') {
+      const act = document.createElement('button');
+      act.type = 'button';
+      act.textContent = actionLabel;
+      act.addEventListener('click', function () {
+        clearTimeout(toastTimer);
+        toastEl.classList.remove('show');
+        try { actionFn(); } catch (e) {}
+      });
+      toastEl.appendChild(act);
+    }
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 3000);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, actionLabel ? 4600 : 3000);
   }
+  window.__prismToast = showToast;
 
   function isFav (id) { return favs.indexOf(id) !== -1; }
   function saveFavs () {
@@ -2342,7 +2357,7 @@ function initOceanDive () {
   document.addEventListener('keydown', function (e) {
     const tag = (document.activeElement && document.activeElement.tagName) || '';
     if (e.key === 'Escape' && !modal.hidden) { closeModal(); return; }
-    if (e.key === '/' && modal.hidden && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+    if (e.key === '/' && modal.hidden && !document.body.classList.contains('notes-open') && tag !== 'INPUT' && tag !== 'TEXTAREA') {
       e.preventDefault();
       searchInput.focus();
     }
@@ -2368,7 +2383,543 @@ function initOceanDive () {
 })();
 
 /* ============================================================
-   六、视觉层延后启动：先让首屏的 HTML / CSS 完成绘制，再编译液态玻璃着色器
+   六、记事本：本地优先的浮层手记（零依赖自研实现）
+   设计参考（只借鉴交互与视觉思路，未引入第三方运行时）：
+   · usememos/memos（约 6.5 万★）—— 时间线式的轻量记录、本地优先
+   · marktext/marktext（约 6.5 万★）—— 极简无干扰的 Markdown 编辑与预览
+   · notable/notable、benweet/stackedit、pandao/editor.md —— 浏览器内 Markdown 编辑体验
+   · 0x7c13/Notepads、nuttyartist/notes —— 安静、克制的现代编辑器质感
+   存储：localStorage（无后端、不联网）；可导出单篇 .md 或全部 .json 备份
+   ============================================================ */
+(function initNotebook () {
+  const layer = document.getElementById('notesLayer');
+  if (!layer) return;
+  const $ = function (id) { return document.getElementById(id); };
+  const panel      = $('notePanel');
+  const navBtn     = $('navNotes');
+  const listEl     = $('noteList');
+  const countEl    = $('noteCount');
+  const searchEl   = $('noteSearch');
+  const titleEl    = $('noteTitle');
+  const bodyEl     = $('noteBody');
+  const previewEl  = $('notePreview');
+  const dateEl     = $('noteDate');
+  const wordsEl    = $('noteFootWords');
+  const formEl     = $('noteForm');
+  const emptyEl    = $('noteEmpty');
+  const statusEl   = $('noteStatus');
+  const statusText = $('noteStatusText');
+  const pinBtn     = $('notePin');
+  const exportBtn  = $('noteExport');
+  const deleteBtn  = $('noteDelete');
+  const exportAllBtn = $('noteExportAll');
+  const modeEdit   = $('noteModeEdit');
+  const modePrev   = $('noteModePreview');
+  const STORE_KEY  = 'insprizm:notes:v1';
+  const toast = function (m, a, f) { if (typeof window.__prismToast === 'function') window.__prismToast(m, a, f); };
+
+  let notes = [];
+  let activeId = null;
+  let query = '';
+  let mode = 'edit';
+  let opened = false;
+  let lastFocus = null;
+  let saveTimer = null;
+  let listTimer = null;
+  let lastDeleted = null;
+
+  function uid () { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function now () { return Date.now(); }
+  function esc (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function pad2 (n) { return n < 10 ? '0' + n : '' + n; }
+  function hhmm (ts) { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function ymd (ts) { const d = new Date(ts); return '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()); }
+
+  /* ---------- 存储 ---------- */
+  function seedNote () {
+    const t = now();
+    return {
+      id: uid(),
+      title: '欢迎来到记事本',
+      body: '把一闪而过的念头先写下来，剩下的以后再整理。\n\n## 可以这样写\n- 用 **加粗** 标出重点，用 *斜体* 写下补充\n- 点右上角「预览」查看排版效果\n- 支持导出 Markdown，内容只保存在这台设备的浏览器里\n\n> 写下来，是思考的开始。',
+      created: t, updated: t, pinned: true
+    };
+  }
+  function loadNotes () {
+    let raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (e) {}
+    if (raw === null) {
+      const seed = [seedNote()];
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(seed)); } catch (e) {}
+      return seed;
+    }
+    let arr = null;
+    try { arr = JSON.parse(raw); } catch (e) {}
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (n) { return n && typeof n === 'object'; }).map(function (n) {
+      const c = Number(n.created) || now();
+      return {
+        id: typeof n.id === 'string' && n.id ? n.id : uid(),
+        title: typeof n.title === 'string' ? n.title : '',
+        body: typeof n.body === 'string' ? n.body : '',
+        created: c,
+        updated: Number(n.updated) || c,
+        pinned: !!n.pinned
+      };
+    });
+  }
+  function persist () {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(notes)); return true; }
+    catch (e) { toast('浏览器存储空间不足，未能保存'); return false; }
+  }
+  function getNote (id) {
+    for (let i = 0; i < notes.length; i++) if (notes[i].id === id) return notes[i];
+    return null;
+  }
+  function allSorted () {
+    return notes.slice().sort(function (a, b) {
+      return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || (b.updated - a.updated);
+    });
+  }
+  function visibleNotes () {
+    const q = query.trim().toLowerCase();
+    const words = q ? q.split(/\s+/) : [];
+    return allSorted().filter(function (n) {
+      if (!words.length) return true;
+      const hay = (n.title + ' ' + n.body).toLowerCase();
+      return words.every(function (w) { return hay.indexOf(w) !== -1; });
+    });
+  }
+
+  /* ---------- 展示辅助 ---------- */
+  function snippetOf (body) {
+    return String(body || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/^>\s?/gm, '')
+      .replace(/^\s*[-*+]\s+/gm, '')
+      .replace(/^\s*\d+[.)]\s+/gm, '')
+      .replace(/[*_~`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function fmtListDate (ts) {
+    const d = new Date(ts), n = new Date();
+    const sameDay = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+    if (sameDay) return '今天 ' + hhmm(ts);
+    const y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1);
+    if (d.getFullYear() === y.getFullYear() && d.getMonth() === y.getMonth() && d.getDate() === y.getDate()) return '昨天 ' + hhmm(ts);
+    if (d.getFullYear() === n.getFullYear()) return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+  function fmtFullDate (ts) {
+    const d = new Date(ts);
+    const wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd + ' ' + hhmm(ts);
+  }
+  function countWords () { return String(bodyEl.value || '').replace(/\s/g, '').length; }
+  function updateWords () {
+    const n = countWords();
+    wordsEl.textContent = n + ' 字';
+  }
+  function setStatus (text, saving) {
+    statusText.textContent = text;
+    statusEl.classList.toggle('saving', !!saving);
+  }
+  function setView (v) { panel.dataset.view = v === 'editor' ? 'editor' : 'list'; }
+
+  const PIN_PATH = '<svg class="ni-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path d="M12 13v7"/></svg>';
+
+  /* ---------- 列表 ---------- */
+  function renderList () {
+    const list = visibleNotes();
+    countEl.textContent = '共 ' + notes.length + ' 则';
+    if (!notes.length) {
+      listEl.innerHTML = '<div class="note-list-empty">还没有记事<br>点右上角「新建」写下第一条</div>';
+      return;
+    }
+    if (!list.length) {
+      listEl.innerHTML = '<div class="note-list-empty">没有找到匹配的记事<br>换个关键词试试</div>';
+      return;
+    }
+    listEl.innerHTML = list.map(function (n) {
+      const t = (n.title || '').trim() || '无标题';
+      const snip = snippetOf(n.body) || '暂无正文';
+      return '<button class="note-item' + (n.id === activeId ? ' active' : '') + '" type="button" data-id="' + esc(n.id) + '"' +
+        (n.id === activeId ? ' aria-current="true"' : '') + '>' +
+        '<span class="ni-top"><span class="ni-title">' + esc(t) + '</span>' + (n.pinned ? PIN_PATH : '') + '</span>' +
+        '<span class="ni-snip">' + esc(snip) + '</span>' +
+        '<span class="ni-date">' + esc(fmtListDate(n.updated)) + '</span>' +
+        '</button>';
+    }).join('');
+  }
+  function refreshActiveItem () {
+    const n = getNote(activeId);
+    if (!n) return;
+    const el = listEl.querySelector('.note-item.active');
+    if (!el) return;
+    const tt = el.querySelector('.ni-title');
+    const ss = el.querySelector('.ni-snip');
+    const dd = el.querySelector('.ni-date');
+    if (tt) tt.textContent = (n.title || '').trim() || '无标题';
+    if (ss) ss.textContent = snippetOf(n.body) || '暂无正文';
+    if (dd) dd.textContent = fmtListDate(n.updated);
+  }
+
+  /* ---------- 极简 Markdown 预览（先转义再解析，链接仅允许 http/https） ---------- */
+  function inlineMd (escaped) {
+    return escaped
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
+      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+      .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  }
+  function renderMarkdown (src) {
+    const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let para = [], list = null, i = 0;
+    function flushPara () { if (para.length) { out.push('<p>' + para.map(inlineMd).join('<br>') + '</p>'); para = []; } }
+    function flushList () { if (list) { out.push('</' + list + '>'); list = null; } }
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^```/.test(line)) {
+        flushPara(); flushList();
+        const code = []; i++;
+        while (i < lines.length && !/^```\s*$/.test(lines[i])) { code.push(lines[i]); i++; }
+        if (i < lines.length) i++;
+        out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>');
+        continue;
+      }
+      const h = line.match(/^(#{1,4})\s+(.+)$/);
+      if (h) {
+        flushPara(); flushList();
+        const lv = h[1].length;
+        out.push('<h' + lv + '>' + inlineMd(esc(h[2])) + '</h' + lv + '>');
+        i++; continue;
+      }
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+        flushPara(); flushList(); out.push('<hr>'); i++; continue;
+      }
+      if (/^>\s?/.test(line)) {
+        flushPara(); flushList();
+        const buf = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) { buf.push(lines[i].replace(/^>\s?/, '')); i++; }
+        out.push('<blockquote>' + buf.map(function (x) { return inlineMd(esc(x)); }).join('<br>') + '</blockquote>');
+        continue;
+      }
+      const ul = line.match(/^\s*[-*+]\s+(.+)$/);
+      const ol = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (ul || ol) {
+        flushPara();
+        const tag = ul ? 'ul' : 'ol';
+        if (list !== tag) { flushList(); out.push('<' + tag + '>'); list = tag; }
+        out.push('<li>' + inlineMd(esc((ul || ol)[1])) + '</li>');
+        i++; continue;
+      }
+      if (!line.trim()) { flushPara(); flushList(); i++; continue; }
+      flushList(); para.push(esc(line)); i++;
+    }
+    flushPara(); flushList();
+    return out.join('') || '<p class="np-empty">还没有正文，切回「编辑」写点什么。</p>';
+  }
+
+  /* ---------- 编辑器 ---------- */
+  function setMode (m) {
+    mode = m === 'preview' ? 'preview' : 'edit';
+    const p = mode === 'preview';
+    modeEdit.classList.toggle('on', !p);
+    modePrev.classList.toggle('on', p);
+    modeEdit.setAttribute('aria-pressed', p ? 'false' : 'true');
+    modePrev.setAttribute('aria-pressed', p ? 'true' : 'false');
+    const n = getNote(activeId);
+    if (p) {
+      previewEl.innerHTML = renderMarkdown(n ? n.body : '');
+      previewEl.hidden = false; bodyEl.hidden = true;
+      previewEl.scrollTop = 0;
+    } else {
+      previewEl.hidden = true; bodyEl.hidden = false;
+    }
+  }
+  function setToolsEnabled (on) {
+    [pinBtn, exportBtn, deleteBtn, modeEdit, modePrev].forEach(function (b) { if (b) b.disabled = !on; });
+  }
+  function renderEditor () {
+    const n = getNote(activeId);
+    panel.classList.toggle('no-note', !n);
+    if (!n) {
+      formEl.hidden = true; emptyEl.hidden = false;
+      setToolsEnabled(false);
+      dateEl.textContent = ''; wordsEl.textContent = '0 字';
+      setStatus('', false);
+      return;
+    }
+    formEl.hidden = false; emptyEl.hidden = true;
+    setToolsEnabled(true);
+    if (titleEl.value !== n.title) titleEl.value = n.title;
+    if (bodyEl.value !== n.body) bodyEl.value = n.body;
+    dateEl.textContent = fmtFullDate(n.updated);
+    updateWords();
+    pinBtn.classList.toggle('on', !!n.pinned);
+    pinBtn.setAttribute('aria-pressed', n.pinned ? 'true' : 'false');
+    pinBtn.title = n.pinned ? '取消置顶' : '置顶';
+    setMode(mode);
+    setStatus('已保存 · ' + hhmm(n.updated), false);
+  }
+  function flushSave () {
+    clearTimeout(saveTimer); saveTimer = null;
+    const n = getNote(activeId);
+    if (!n) { setStatus('', false); return; }
+    if (!(n.title || '').trim() && !(n.body || '').trim()) { setStatus('已保存', false); return; }
+    n.updated = now();
+    persist();
+    dateEl.textContent = fmtFullDate(n.updated);
+    setStatus('已保存 · ' + hhmm(n.updated), false);
+    refreshActiveItem();
+  }
+  function scheduleSave () {
+    setStatus('正在保存…', true);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 320);
+    clearTimeout(listTimer);
+    listTimer = setTimeout(refreshActiveItem, 420);
+  }
+  function pruneEmpty () {
+    const before = notes.length;
+    notes = notes.filter(function (n) { return (n.title && n.title.trim()) || (n.body && n.body.trim()); });
+    if (notes.length !== before) {
+      persist();
+      if (activeId && !getNote(activeId)) {
+        const first = allSorted()[0];
+        activeId = first ? first.id : null;
+      }
+      renderList();
+    }
+  }
+  function selectNote (id) {
+    if (!getNote(id)) return;
+    if (id !== activeId) {
+      flushSave();
+      pruneEmpty();
+      if (!getNote(id)) { renderList(); return; }
+      activeId = id;
+    }
+    setView('editor');
+    renderList();
+    renderEditor();
+  }
+  function createNote () {
+    flushSave();
+    pruneEmpty();
+    const t = now();
+    const n = { id: uid(), title: '', body: '', created: t, updated: t, pinned: false };
+    notes.push(n);
+    activeId = n.id;
+    query = ''; searchEl.value = '';
+    setView('editor');
+    renderList();
+    renderEditor();
+    setMode('edit');
+    setStatus('已保存 · ' + hhmm(t), false);
+    setTimeout(function () { try { titleEl.focus({ preventScroll: true }); } catch (e) { titleEl.focus(); } }, 60);
+  }
+  function deleteActive () {
+    const n = getNote(activeId);
+    if (!n) return;
+    clearTimeout(saveTimer); saveTimer = null;
+    const idx = notes.indexOf(n);
+    lastDeleted = { note: JSON.parse(JSON.stringify(n)), index: idx };
+    notes.splice(idx, 1);
+    persist();
+    const first = allSorted()[0];
+    activeId = first ? first.id : null;
+    renderList();
+    renderEditor();
+    const label = (n.title || '').trim() || '无标题';
+    toast('已删除「' + label + '」', '撤销', undoDelete);
+  }
+  function undoDelete () {
+    if (!lastDeleted) return;
+    const item = lastDeleted; lastDeleted = null;
+    if (getNote(item.note.id)) return;
+    notes.splice(Math.min(item.index, notes.length), 0, item.note);
+    persist();
+    activeId = item.note.id;
+    setView('editor');
+    renderList();
+    renderEditor();
+    toast('已恢复「' + ((item.note.title || '').trim() || '无标题') + '」');
+  }
+  function togglePin () {
+    const n = getNote(activeId);
+    if (!n) return;
+    flushSave();
+    n.pinned = !n.pinned;
+    persist();
+    pinBtn.classList.toggle('on', n.pinned);
+    pinBtn.setAttribute('aria-pressed', n.pinned ? 'true' : 'false');
+    pinBtn.title = n.pinned ? '取消置顶' : '置顶';
+    renderList();
+    toast(n.pinned ? '已置顶' : '已取消置顶');
+  }
+  function download (filename, text, mime) {
+    const blob = new Blob([text], { type: (mime || 'text/plain') + ';charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {} }, 800);
+  }
+  function safeName (s) {
+    return String(s || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || '无标题';
+  }
+  function exportOne () {
+    const n = getNote(activeId);
+    if (!n || (!(n.title || '').trim() && !(n.body || '').trim())) { toast('这条记事还是空的'); return; }
+    flushSave();
+    const title = (n.title || '').trim() || '无标题';
+    const md = '# ' + title + '\n\n' + n.body + '\n';
+    download(safeName(title) + '-' + ymd(n.updated) + '.md', md, 'text/markdown');
+    toast('已导出 Markdown');
+  }
+  function exportAll () {
+    if (!notes.length) { toast('还没有可导出的记事'); return; }
+    flushSave(); pruneEmpty();
+    const payload = { app: '灵感棱镜 · 记事本', exportedAt: new Date().toISOString(), notes: notes };
+    download('insprizm-notes-' + ymd(now()) + '.json', JSON.stringify(payload, null, 2), 'application/json');
+    toast('已导出全部 ' + notes.length + ' 则记事');
+  }
+
+  /* ---------- 开合 ---------- */
+  function openNotes (opts) {
+    opts = opts || {};
+    if (opened) return;
+    opened = true;
+    lastFocus = document.activeElement;
+    if (activeId && !getNote(activeId)) activeId = null;
+    if (!activeId) { const first = allSorted()[0]; activeId = first ? first.id : null; }
+    layer.hidden = false;
+    document.body.classList.add('locked', 'notes-open');
+    setView('list');
+    renderList();
+    renderEditor();
+    if (window.lens) window.lens.pulse(0.6);
+    if (!opts.fromHash) {
+      try { history.pushState({ notes: 1 }, '', '#notes'); } catch (e) { location.hash = 'notes'; }
+    }
+    setTimeout(function () { try { panel.focus({ preventScroll: true }); } catch (e) {} }, 60);
+  }
+  function closeNotes (opts) {
+    opts = opts || {};
+    if (!opened) return;
+    flushSave();
+    pruneEmpty();
+    clearTimeout(listTimer);
+    opened = false;
+    layer.hidden = true;
+    setView('list');
+    document.body.classList.remove('locked', 'notes-open');
+    if (!opts.keepHash && location.hash === '#notes') {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    }
+    const back = (lastFocus && lastFocus.focus) ? lastFocus : navBtn;
+    if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (e) {} }
+    lastFocus = null;
+  }
+  function syncHash () {
+    if (location.hash === '#notes') { if (!opened) openNotes({ fromHash: true }); }
+    else if (opened) closeNotes({ keepHash: true });
+  }
+
+  /* ---------- 事件 ---------- */
+  if (navBtn) navBtn.addEventListener('click', function () { openNotes(); });
+  const closeBtn = $('noteClose');
+  if (closeBtn) closeBtn.addEventListener('click', function () { closeNotes(); });
+  layer.addEventListener('click', function (e) {
+    if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-notes-close')) closeNotes();
+  });
+  const backBtn = $('noteBack');
+  if (backBtn) backBtn.addEventListener('click', function () { flushSave(); pruneEmpty(); setView('list'); renderList(); });
+  const newBtn = $('noteNew');
+  const newBtn2 = $('noteNew2');
+  if (newBtn) newBtn.addEventListener('click', createNote);
+  if (newBtn2) newBtn2.addEventListener('click', createNote);
+  searchEl.addEventListener('input', function () { query = searchEl.value; renderList(); });
+  listEl.addEventListener('click', function (e) {
+    const item = e.target && e.target.closest ? e.target.closest('.note-item') : null;
+    if (!item) return;
+    selectNote(item.dataset.id);
+  });
+  titleEl.addEventListener('input', function () {
+    const n = getNote(activeId); if (!n) return;
+    n.title = titleEl.value;
+    scheduleSave();
+  });
+  titleEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); try { bodyEl.focus(); } catch (err) {} }
+  });
+  bodyEl.addEventListener('input', function () {
+    const n = getNote(activeId); if (!n) return;
+    n.body = bodyEl.value;
+    updateWords();
+    scheduleSave();
+  });
+  modeEdit.addEventListener('click', function () { setMode('edit'); });
+  modePrev.addEventListener('click', function () { flushSave(); setMode('preview'); });
+  pinBtn.addEventListener('click', togglePin);
+  exportBtn.addEventListener('click', exportOne);
+  deleteBtn.addEventListener('click', deleteActive);
+  if (exportAllBtn) exportAllBtn.addEventListener('click', exportAll);
+
+  document.addEventListener('keydown', function (e) {
+    if (!opened) return;
+    const meta = e.metaKey || e.ctrlKey;
+    if (e.key === 'Escape') {
+      if (e.target === searchEl && searchEl.value) { searchEl.value = ''; query = ''; renderList(); return; }
+      e.preventDefault();
+      closeNotes();
+      return;
+    }
+    if (meta && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); createNote(); return; }
+    if (meta && (e.key === 's' || e.key === 'S')) { e.preventDefault(); flushSave(); toast('已保存'); return; }
+    if (meta && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); setMode(mode === 'edit' ? 'preview' : 'edit'); return; }
+  });
+  window.addEventListener('popstate', syncHash);
+  window.addEventListener('pagehide', function () { if (opened) flushSave(); });
+  document.addEventListener('visibilitychange', function () { if (opened && document.hidden) flushSave(); });
+
+  /* ---------- 初始化 ---------- */
+  notes = loadNotes();
+  const first = allSorted()[0];
+  activeId = first ? first.id : null;
+  renderList();
+  renderEditor();
+  setStatus('已保存', false);
+  if (location.hash === '#notes') openNotes({ fromHash: true });
+
+  /* 调试接口：只读状态与控制台测试用 */
+  window.__notes = {
+    open: openNotes,
+    close: closeNotes,
+    create: createNote,
+    select: selectNote,
+    list: function () { return notes.map(function (n) { return { id: n.id, title: n.title, pinned: n.pinned, updated: n.updated }; }); },
+    active: function () { const n = getNote(activeId); return n ? { id: n.id, title: n.title, body: n.body, pinned: n.pinned } : null; },
+    count: function () { return notes.length; },
+    isOpen: function () { return opened; },
+    version: 1
+  };
+})();
+
+/* ============================================================
+   七、视觉层延后启动：先让首屏的 HTML / CSS 完成绘制，再编译液态玻璃着色器
    并启动海面下潜与精灵循环，避免初始化卡住首屏
    ============================================================ */
 (function bootVisuals () {
