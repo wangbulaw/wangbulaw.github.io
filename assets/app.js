@@ -2426,6 +2426,7 @@ function initOceanDive () {
   let lastFocus = null;
   let saveTimer = null;
   let listTimer = null;
+  let dirty = false;
   let lastDeleted = null;
 
   function uid () { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -2653,6 +2654,7 @@ function initOceanDive () {
   }
   function renderEditor () {
     const n = getNote(activeId);
+    dirty = false;
     panel.classList.toggle('no-note', !n);
     if (!n) {
       formEl.hidden = true; emptyEl.hidden = false;
@@ -2676,8 +2678,10 @@ function initOceanDive () {
   function flushSave () {
     clearTimeout(saveTimer); saveTimer = null;
     const n = getNote(activeId);
-    if (!n) { setStatus('', false); return; }
-    if (!(n.title || '').trim() && !(n.body || '').trim()) { setStatus('已保存', false); return; }
+    if (!n) { dirty = false; setStatus('', false); return; }
+    if (!(n.title || '').trim() && !(n.body || '').trim()) { dirty = false; setStatus('已保存', false); return; }
+    if (!dirty) { setStatus('已保存 · ' + hhmm(n.updated), false); return; }
+    dirty = false;
     n.updated = now();
     persist();
     dateEl.textContent = fmtFullDate(n.updated);
@@ -2685,6 +2689,7 @@ function initOceanDive () {
     refreshActiveItem();
   }
   function scheduleSave () {
+    dirty = true;
     setStatus('正在保存…', true);
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flushSave, 320);
@@ -2734,6 +2739,7 @@ function initOceanDive () {
     const n = getNote(activeId);
     if (!n) return;
     clearTimeout(saveTimer); saveTimer = null;
+    dirty = false;
     const idx = notes.indexOf(n);
     lastDeleted = { note: JSON.parse(JSON.stringify(n)), index: idx };
     notes.splice(idx, 1);
