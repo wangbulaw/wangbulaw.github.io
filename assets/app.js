@@ -2305,13 +2305,13 @@ function initOceanDive () {
       if (!Hls || !Hls.isSupported()) { switchToFallback('已切换省流播放…'); return; }
       hls = new Hls({
         startLevel: 0,                    /* 一律从最低档秒开，随后交给 ABR 按实测速度自动升降 */
-        capLevelToPlayerSize: true,       /* 清晰度不超过播放器实际像素 */
+        capLevelToPlayerSize: false,       /* 不再按播放器像素封顶，交给 ABR 按实测带宽升降，最高可到 1080P；弱网仍由 startLevel 0 + 保守 EWMA 参数兜底 */
         abrEwmaDefaultEstimate: 420000,   /* 保守的初始带宽估计 */
         abrBandWidthFactor: 0.82,         /* 降档留 18% 余量，弱网优先不卡 */
         abrBandWidthUpFactor: 0.58,       /* 升档要求约 1.7 倍余量，避免反复横跳 */
         maxBufferLength: 10,
         maxMaxBufferLength: 24,
-        maxBufferSize: 2400000,           /* 约 2.4 MB：高清档只预取 ~13 秒，弱网低码率档可攒到 24 秒 */
+        maxBufferSize: 2400000,           /* 约 2.4 MB：1080P 档折 6.4–8.2 秒前向缓冲，弱网低码率档可攒到 24 秒 */
         backBufferLength: 10,
         fragLoadingMaxRetry: 8,
         manifestLoadingMaxRetry: 5,

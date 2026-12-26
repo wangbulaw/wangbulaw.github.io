@@ -15,7 +15,7 @@
 - 卡片墙是浅浅的 3D 球面：卡片居中排在一颗大球正面，JS 按每张卡片离球心的距离写入水平 / 垂直小偏角（最大 9° / 4.5°）与沿球面的后退量，卡片越多整体仍只是一段小弧面；悬停时卡片朝观众微微浮起
 - 字体系统（3 套字体分工）：`Noto Serif SC` 宋体用于主标题、分区标题、卡片与弹层标题、品牌字标；`Noto Sans SC` 用于导航、按钮、正文与说明文字；`IBM Plex Mono` 等宽字用于编号、深度数字、计数与小型标记
 - 交互：搜索框悬停时外框上靠近指针的一段变亮，聚焦时整圈外框变亮，点击时从落点沿外框荡开一圈涟漪；卡片悬停时柔光随指针移动，点击时荡开一圈涟漪并通过搜索框回应
-- 灵感库目前收录两张真实作品卡片：《吉羊·如意》（玉雕生肖羊 IP）与《铃动圣诞》（AI 圣诞短片），网格末尾的空白 ＋ 卡片是留给下一张灵感的位置；每张卡片各带一条 5 档 HLS 自适应码率流 + 兜底 MP4，弱网会自动降到最低档继续流畅播放（见下文「弱网视频播放」）
+- 灵感库目前收录两张真实作品卡片：《吉羊·如意》（玉雕生肖羊 IP）与《铃动圣诞》（AI 圣诞短片），网格末尾的空白 ＋ 卡片是留给下一张灵感的位置；每张卡片各带一条 6 档 HLS 自适应码率流（180/240/360/480/720/1080）+ 兜底 MP4，弱网会自动降到最低档继续流畅播放（见下文「弱网视频播放」）
 - 添加新卡片：把素材放进 `assets/`，在 `assets/app.js` 的 `INSPIRATIONS` 数组里按现有格式补一条记录即可。字段约定：`cat` 只能取 `visual / space / life / product`；`glass` 只能取 `warm / prism`；`note`（原帖文案截图）无则省略该键，不要留空字符串；封面比例在 `ratio` 写 `4/3`（默认）或 `16/9`；`source` 为 HTML 直插（`innerHTML`），可挂 `<a target="_blank" rel="noopener noreferrer">` 链接，但普通文本里的 `<`、`&` 需手工转义为 `&lt;`、`&amp;`，URL 仅限 http/https
 
 ## 反 AI 感设计（参考高星标开源规则）
@@ -84,31 +84,33 @@
   - 不占首屏：页面 `load` 后空闲时低优先级预取；鼠标悬停 / 手指触摸到视频卡片时也会提前预热；`saveData` 或 2G 网络跳过预取
   - Chrome / Edge / Firefox / Android 用 hls.js（MSE）接管，保证起始码率、缓冲上限与升降档策略可控；Safari 与 iOS 浏览器走原生 HLS 播放
   - 关闭弹层即销毁 hls.js 实例并停止后续分片请求
-- **《吉羊·如意》流（`assets/video/`）**：用 `ffmpeg` 8.0.1 把源视频 `assets/jiyang-video.mp4`（保留不再被页面引用）转成 5 档码率（2 秒分片、每档 31 段、独立关键帧、VOD，总约 25.4 MB）：
+- **《吉羊·如意》流（`assets/video/`）**：源片为 B 站 1080P 最高清源片（1920×1080，60.011 s，2.25 Mbps，H 盘备份、未入库；旧 `assets/jiyang-video.mp4` 不再被页面引用），用 `ffmpeg` 8.0.1 从 1080P 源片降采样转成 6 档码率（2 秒分片、每档 30 段、独立关键帧、VOD）：
 
-| 档位 | 分辨率 | 实测视频+音频码率 | 2 秒分片 | 整段 60 秒流量 |
+| 档位 | 分辨率 | 实测总码率 | 分片数 | 目录字节（含 index.m3u8） |
 | --- | --- | --- | --- | --- |
-| 180P | 320×180 | 约 145 kbps | 约 34–48 KB | 约 1.0 MB |
-| 240P | 426×240 | 约 286 kbps | 约 70–100 KB | 约 2.0 MB |
-| 360P | 640×360 | 约 482 kbps | 约 100–170 KB | 约 3.5 MB |
-| 480P | 854×480 | 约 749 kbps | 约 160–275 KB | 约 5.4 MB |
-| 720P | 1280×720 | 约 1,275 kbps | 约 230–440 KB | 约 9.1 MB |
+| 180p | 320×180 | 185.9 kbps | 30 | 1,395,219 B（1.33 MiB） |
+| 240p | 426×240 | 285.1 kbps | 30 | 2,139,323 B（2.04 MiB） |
+| 360p | 640×360 | 440.2 kbps | 30 | 3,302,667 B（3.15 MiB） |
+| 480p | 854×480 | 651.1 kbps | 30 | 4,884,123 B（4.66 MiB） |
+| 720p | 1280×720 | 1,009.6 kbps | 30 | 7,572,711 B（7.22 MiB） |
+| 1080p | 1920×1080 | 2,350.3 kbps | 30 | 17,628,267 B（16.81 MiB） |
 
-  另转了一份 `assets/video/fallback-360.mp4`（360P，3.3 MB，faststart），在 hls.js 脚本加载失败、不支持 MSE 或多次重试仍失败时自动接管，原生 `<video>` 直接播放。
+  整目录合计 **40,068,704 B（38.21 MiB）**；另转了一份 `assets/video/fallback-360.mp4`（640×360，3,145,469 B / 3.00 MiB，faststart），在 hls.js 脚本加载失败、不支持 MSE 或多次重试仍失败时自动接管，原生 `<video>` 直接播放。180p–480p 为 H.264 Main@L3.1（`avc1.4d401f`），720p 为 High@L3.1（`avc1.64001f`），1080p 为 High@L4.0（`avc1.640028`），音频均 AAC-LC 48 kHz 立体声、30 fps。
 
-- **《铃动圣诞》流（`assets/video/opus-xmas/`）**：源视频 1280×720、30 fps、H.264 + AAC-LC、时长 121.62 s、28.47 MB（源文件未入库）；五档各 61 个 2 秒分片、`#EXT-X-VERSION:6`、`PLAYLIST-TYPE:VOD`、独立关键帧，H.264 Main@L3.1（720p 为 High@L3.1）+ AAC-LC 48 kHz 立体声，30 fps 与源片一致。五档实测参数（ffprobe + 分片字节回算）：
+- **《铃动圣诞》流（`assets/video/opus-xmas/`）**：源片为 B 站 1080P 最高清源片（1920×1080，121.621 s，4.13 Mbps，H 盘备份、源文件未入库）；六档各 61 个 2 秒分片、`PLAYLIST-TYPE:VOD`、独立关键帧，H.264 Main@L3.1（720p 为 High@L3.1、1080p 为 High@L4.0）+ AAC-LC 48 kHz 立体声，30 fps 与源片一致。六档实测参数（ffprobe + 分片字节回算）：
 
 | 档位 | 分辨率 | 分片数 | 实测总码率 | 音频码率（实测） | 编码 / Profile |
 | --- | --- | --- | --- | --- | --- |
-| 180p | 320×180 | 61 | 182.4 kbps | 51.7 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
-| 240p | 426×240 | 61 | 278.8 kbps | 51.7 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
-| 360p | 640×360 | 61 | 428.3 kbps | 67.3 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
-| 480p | 854×480 | 61 | 631.7 kbps | 101.6 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
-| 720p | 1280×720 | 61 | 978.6 kbps | 132.9 kbps | H.264 High@L3.1 + AAC-LC 48 kHz 立体声 |
+| 180p | 320×180 | 61 | 182.6 kbps | 51.7 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
+| 240p | 426×240 | 61 | 279.0 kbps | 51.7 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
+| 360p | 640×360 | 61 | 427.8 kbps | 67.3 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
+| 480p | 854×480 | 61 | 631.6 kbps | 101.6 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
+| 720p | 1280×720 | 61 | 976.8 kbps | 132.9 kbps | H.264 High@L3.1 + AAC-LC 48 kHz 立体声 |
+| 1080p | 1920×1080 | 61 | 3,019.2 kbps | 132.9 kbps | H.264 High@L4.0 + AAC-LC 48 kHz 立体声 |
 
-  整目录 `assets/video/opus-xmas/` 合计 43,116,057 B（41.12 MiB；五档 HLS 36.25 MiB + 主播放列表 + 兜底 MP4）；兜底 `assets/video/opus-xmas/fallback-360.mp4` 5,108,864 B（640×360，30 fps，H.264 Main@L3.1 + AAC-LC，`+faststart`，时长 121.621 s）。ABR 播放时同一时刻只下载一档，不会五档叠加。
+  整目录 `assets/video/opus-xmas/` 合计 **88,931,236 B（84.81 MiB）**；兜底 `assets/video/opus-xmas/fallback-360.mp4` 5,061,076 B（4.83 MiB，640×360，30 fps，H.264 Main@L3.1 + AAC-LC，`+faststart`，时长 121.621 s）。ABR 播放时同一时刻只下载一档，不会六档叠加。
 
-  转码实际命令（`SRC` 为源视频绝对路径，`OUTDIR` 为 `assets/video/opus-xmas/<档>/`；参数风格沿用《吉羊·如意》：libx264、`-g 60`（2 秒 GOP @30fps）、`-sc_threshold 0` 锁定关键帧对齐、AAC-LC、`-f hls -hls_time 2 -hls_playlist_type vod`、`independent_segments`、yuv420p、lanczos 缩放）：
+  转码实际命令（`SRC` 为源视频绝对路径，`OUTDIR` 为 `assets/video/opus-xmas/<档>/`；参数风格沿用《吉羊·如意》：libx264、`-g 60`（2 秒 GOP @30fps）、`-sc_threshold 0` 与 `-force_key_frames "expr:gte(t,n_forced*2)"` 锁定 2 秒关键帧对齐、AAC-LC、`-f hls -hls_time 2 -hls_playlist_type vod`、`independent_segments`、yuv420p、lanczos 缩放）：
 
   ```
   # 180p（320×180，视频 100k / 音频 48k）
@@ -117,6 +119,7 @@
     -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
     -b:v 100k -maxrate 130000 -bufsize 200000 ^
     -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -force_key_frames "expr:gte(t,n_forced*2)" ^
     -c:a aac -b:a 48k -ar 48000 -ac 2 ^
     -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
     -hls_flags independent_segments ^
@@ -128,6 +131,7 @@
     -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
     -b:v 200k -maxrate 260000 -bufsize 400000 ^
     -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -force_key_frames "expr:gte(t,n_forced*2)" ^
     -c:a aac -b:a 48k -ar 48000 -ac 2 ^
     -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
     -hls_flags independent_segments ^
@@ -139,6 +143,7 @@
     -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
     -b:v 340k -maxrate 442000 -bufsize 680000 ^
     -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -force_key_frames "expr:gte(t,n_forced*2)" ^
     -c:a aac -b:a 64k -ar 48000 -ac 2 ^
     -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
     -hls_flags independent_segments ^
@@ -150,6 +155,7 @@
     -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
     -b:v 520k -maxrate 676000 -bufsize 1040000 ^
     -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -force_key_frames "expr:gte(t,n_forced*2)" ^
     -c:a aac -b:a 96k -ar 48000 -ac 2 ^
     -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
     -hls_flags independent_segments ^
@@ -161,6 +167,20 @@
     -c:v libx264 -profile:v high -level 3.1 -preset medium -pix_fmt yuv420p ^
     -b:v 850k -maxrate 1105000 -bufsize 1700000 ^
     -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -force_key_frames "expr:gte(t,n_forced*2)" ^
+    -c:a aac -b:a 128k -ar 48000 -ac 2 ^
+    -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
+    -hls_flags independent_segments ^
+    -hls_segment_filename "OUTDIR/seg_%03d.ts" "OUTDIR/index.m3u8"
+
+  # 1080p（1920×1080，High@L4.0，音频 128k）
+  # jiyang：视频 2200k（-maxrate 2860000 -bufsize 4400000）；opus：视频 3000k（-maxrate 3900000 -bufsize 6000000）
+  ffmpeg -y -hide_banner -i "SRC.mp4" ^
+    -vf scale=1920:1080:flags=lanczos ^
+    -c:v libx264 -profile:v high -level 4.0 -preset medium -pix_fmt yuv420p ^
+    -b:v <视频目标码率> -maxrate <1.3×视频码率> -bufsize <2×视频码率> ^
+    -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -force_key_frames "expr:gte(t,n_forced*2)" ^
     -c:a aac -b:a 128k -ar 48000 -ac 2 ^
     -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
     -hls_flags independent_segments ^
@@ -178,28 +198,28 @@
   ffmpeg -y -hide_banner -i "SRC_COVER.jpg" -vf scale=960:540 -q:v 3 "assets/opus-xmas-cover-opt.jpg"
   ```
 
-  自检记录：五档 `index.m3u8` 均可解析、时长均为 121.600 s（源 121.621 s，末分片 1.6 s）；五档各 61 条分片引用与磁盘文件一一对应、主播放列表五档路径齐全；兜底 MP4 ffprobe 可读（640×360，121.621 s，5,108,864 B，faststart 已写入）；360p 与 720p 全量解码（`ffmpeg -v error -i <档>/index.m3u8 -f null -`）返回码 0、无坏段 / 解码错误；压缩封面目检「圣诞快乐 / MERRY CHRISTMAS」文字清晰。720p 音频实测 132.9 kbps，略高于 128k 目标值，按实测如实记录。
+  自检记录：六档 `index.m3u8` 均可解析、时长吻合（jiyang 六档均 60.000 s，opus 六档均 121.600 s，尾段不足一片并入末分片）；分片引用与磁盘一一对应（jiyang 每档 30 片、opus 每档 61 片），主播放列表六档路径齐全；兜底 MP4 ffprobe 可读（jiyang 640×360、60.011 s、3,145,469 B；opus 640×360、121.621 s、5,061,076 B，faststart 已写入）；两卡 1080p、720p、360p 全量解码（`ffmpeg -v error -i <档>/index.m3u8 -f null -`）返回码 0、无坏段 / 解码错误。1080p 音频实测 128.8 kbps（jiyang）/ 132.9 kbps（opus），略高于 128k 目标值（AAC 按帧填充所致），按实测如实记录。
 - 一律从最低档 180P 秒开，随后完全交给 hls.js 的 ABR 根据实测分片速度自动逐档升清（首次线上实测发现浏览器自带的「网络很好」估计对 GitHub Pages 长线路不可靠，按它从 360P 起播会白等 5 秒；180P 首片只有约 35 KB，先出画面再升清最稳）
 - 策略偏保守：`abrEwmaDefaultEstimate 420 kbps`、升档阈值 `abrBandWidthUpFactor 0.58`（要留足约 1.7 倍余量才升档）、最多预取 24 秒且缓冲不超过 2.4 MB、分片最多重试 8 次；`MEDIA_ERROR` 先 `recoverMediaError()`、`NETWORK_ERROR` 先 `startLoad()`，仍失败再切兜底 MP4
-- 播放器界面：左上角画质角标实时显示 `自动画质 · 360P`（≤ 240P 时圆点转为琥珀色提示网络较弱）；缓冲时显示「缓冲中… 网络较慢时会自动降低清晰度」浮层；`preload="none"` 只在打开弹层时才请求视频
+- 播放器界面：左上角画质角标实时显示当前档位（如 `自动画质 · 1080P` / `自动画质 · 360P`；≤ 240P 时圆点转为琥珀色提示网络较弱）；缓冲时显示「缓冲中… 网络较慢时会自动降低清晰度」浮层；`preload="none"` 只在打开弹层时才请求视频
 
 ### 手动画质选择
 
-- 视频区右上角（关闭 × 左侧）有一颗「画质」胶囊按钮，默认显示「画质 · 自动」；点开下拉菜单按当前 HLS 实际档位动态生成（`自动 / 720P / 480P / 360P / 240P / 180P`，按分辨率高度去重、同高度保留码率最高者、从高到低排序），两张卡片各五档齐全
-- 菜单打开时挂载到弹层面板内作为浮层展开（不局限在视频区的裁切范围内），窄屏六档始终完整可见、可点；面板滚动、窗口缩放或点击外部时自动收起菜单
-- 锁档与恢复：选某档用 hls.js 1.7.5 的 `hls.currentLevel = idx` 锁定（写入 `manualLevel` 并立即切档），选「自动」用 `hls.currentLevel = -1` 恢复 ABR 自适应；不使用 `loadLevel` / `nextLevel` 做锁定，也不读写 `autoLevelCapping`——`capLevelToPlayerSize` 只约束 ABR 选档，手动锁档可绕过播放器尺寸上限（窄屏手动选 720P 可正常播放），切回自动后 capping 继续对 ABR 生效
+- 视频区右上角（关闭 × 左侧）有一颗「画质」胶囊按钮，默认显示「画质 · 自动」；点开下拉菜单按当前 HLS 实际档位动态生成（`自动 / 1080P / 720P / 480P / 360P / 240P / 180P`，按分辨率高度去重、同高度保留码率最高者、从高到低排序），两张卡片各六档齐全
+- 菜单打开时挂载到弹层面板内作为浮层展开（不局限在视频区的裁切范围内），七项（自动 + 六档）在桌面与窄屏均完整可见、可点；面板滚动、窗口缩放或点击外部时自动收起菜单
+- 锁档与恢复：选某档用 hls.js 1.7.5 的 `hls.currentLevel = idx` 锁定（写入 `manualLevel` 并立即切档），选「自动」用 `hls.currentLevel = -1` 恢复 ABR 自适应；不使用 `loadLevel` / `nextLevel` 做锁定。播放器 `capLevelToPlayerSize` 已关闭：ABR 不再按播放器像素封顶，交给实测带宽升降，快网自动模式最高可到 1080P；弱网仍由 `startLevel:0` 起播 + 保守 EWMA 参数兜底。手动锁档可绕过任何尺寸上限，窄屏手动选 1080P 亦可播放
 - 同一档重复点击会跳过赋值，避免 `immediateLevelSwitch` 重复中止当前分片造成短暂重缓冲；按钮与菜单的选中态以页面本地记录的 `qualityMode / qualityIdx` 为准，不读 `hls.currentLevel` getter 来回填（赋值瞬间 getter 仍返回旧档）
 - 降级隐藏：兜底 MP4、原生 Safari / iOS HLS、浏览器无 MSE、hls.js 脚本加载失败或 `Hls.isSupported()` 为 false、manifest 解析后档位为空等路径下，画质按钮与菜单一律隐藏，沿用原有角标文案与原生播放，不报错
 - 转码在本机用 `ffmpeg` 8.0.1 完成；构建脚本与本机验证工具（本地静态服务、无头 Chrome + CDP 网络节流）仅在本机使用，不随站点分发
 
-本机无头 Chrome 用 CDP 做网络节流实测（《吉羊·如意》流；同时用本地 gzip 静态服务近似 GitHub Pages 的压缩传输；桌面 1600×900，除标注外为预热后打开弹层）：
+本机无头 Chrome 用 CDP 做网络节流实测（《吉羊·如意》旧版五档 / 720P 源片流；同时用本地 gzip 静态服务近似 GitHub Pages 的压缩传输；桌面 1600×900，除标注外为预热后打开弹层。下表为旧版弱网行为记录，当前六档 1080P 源片沿用同一 ABR 策略，快网正常档可到 1080P）：
 
 | 场景 | 画质变化 | 结果 |
 | --- | --- | --- |
-| 正常网络（无节流） | 180P 起播 → 720P | 13 秒内播完 12.96 秒，0 次缓冲，缓冲水位约 24 秒 |
+| 正常网络（无节流） | 180P 起播 → 高档位 | 13 秒内播完 12.96 秒，0 次缓冲，缓冲水位约 24 秒 |
 | 500 kbps / RTT 300 ms | 180P 起播 → 240P | 9 秒内播完 8.96 秒，0 次缓冲 |
 | 250 kbps / RTT 600 ms | 全程 180P | 10 秒内播完 9.61 秒，仅开头缓冲 1 次 |
-| 播放中从高速突降到 200 kbps / RTT 600 ms | 先用满 720P 的缓冲，后续分片自动切到 180P | 16 秒内播完 15.95 秒，0 次缓冲 |
+| 播放中从高速突降到 200 kbps / RTT 600 ms | 先用满当前高档缓冲，后续分片自动切到 180P | 16 秒内播完 15.95 秒，0 次缓冲 |
 | 拦截 hls.js 脚本（模拟加载失败） | 自动切换 `fallback-360.mp4` | 360P 正常播放，0 次缓冲 |
 
 注：真实手机弱网、Safari / iOS 原生 HLS 路径尚未在真机验证；若整个页面首次打不开，瓶颈在 GitHub Pages 的线路延迟与首屏资源，与视频播放器无关。
@@ -305,5 +325,6 @@
 
 ## 更新记录
 
-- 2026-12-26：新增第二张灵感卡片《铃动圣诞》（`opus-xmas`，视觉 · AI 短片，五档 HLS + 兜底 MP4）；《吉羊·如意》来源区补上已验证的 B 站投稿与站酷主页链接；卡片封面比例支持按卡片 `4:3` / `16:9` 切换（新卡 16:9 完整保留窗景封面）
-- 2026-12-26：卡片视频播放器新增「手动画质选择」按钮——右上角玻璃胶囊按钮 + 清晰度下拉菜单，基于 hls.js 1.7.5 `currentLevel = idx` 手动锁档、`-1` 恢复自适应；兜底 MP4、原生 Safari / iOS 与无 MSE 路径自动隐藏控件；两张卡片五档均可手动切换
+- 2026-12-26：新增第二张灵感卡片《铃动圣诞》（`opus-xmas`，视觉 · AI 短片，六档 HLS + 兜底 MP4）；《吉羊·如意》来源区补上已验证的 B 站投稿与站酷主页链接；卡片封面比例支持按卡片 `4:3` / `16:9` 切换（新卡 16:9 完整保留窗景封面）
+- 2026-12-26：卡片视频播放器新增「手动画质选择」按钮——右上角玻璃胶囊按钮 + 清晰度下拉菜单，基于 hls.js 1.7.5 `currentLevel = idx` 手动锁档、`-1` 恢复自适应；兜底 MP4、原生 Safari / iOS 与无 MSE 路径自动隐藏控件；两张卡片六档均可手动切换
+- 2026-12-26：两卡视频源换成 B 站 1080P 最高清源片并重建六档 HLS（新增 1080P 档，旧分片已清理）；播放器关闭 `capLevelToPlayerSize`，自动模式带宽足够时可升到 1080P；窄屏画质菜单上限放宽以容纳七项（自动 + 六档）
