@@ -241,6 +241,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
   position:relative;aspect-ratio:4/3;overflow:hidden;background:#0b1416;border-radius:10px;
   box-shadow:inset 0 0 0 1px rgba(244,240,228,.10);
 }
+.card[data-ratio="16/9"] .card-media{aspect-ratio:16/9;}
 .card-media img{
   width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.01);
   filter:saturate(.92) contrast(1.02);
@@ -712,7 +713,7 @@ body.locked{overflow:hidden;}
         <span class="section-no" aria-hidden="true">01</span>
         <h2 id="libraryTitle">灵感卡片</h2>
       </div>
-      <p class="count" id="resultCount" aria-live="polite">共 1 条灵感</p>
+      <p class="count" id="resultCount" aria-live="polite">共 2 条灵感</p>
     </div>
     <div class="toolbar">
       <div class="chips" id="chips" role="group" aria-label="按类别筛选"></div>

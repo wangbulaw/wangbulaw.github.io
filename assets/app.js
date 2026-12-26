@@ -1,5 +1,5 @@
 /* ============================================================
-   一、灵感数据（1 张卡片；网格末尾的 ＋ 空白卡片用于占位“添加新卡片”）
+   一、灵感数据（2 张卡片；网格末尾的 ＋ 空白卡片用于占位“添加新卡片”）
    ============================================================ */
 const CATEGORIES = [
   { key: 'all',     label: '全部' },
@@ -22,7 +22,20 @@ const INSPIRATIONS = [
     idea: '“羊，祥也。”《说文解字》开篇即释羊为祥。从字形到《诗经》，羊一路牵着祥、美、善、义四个文化概念，也是商周以来“丰饶”的象征。这个作品用玉雕里羊脂玉的温润材质，搭配西周至春秋战国时期文物的美术风格；再把同样寓意“吉祥如意”的商周柿蒂纹，用现代审美的几何动态重新解构，古老题材一下有了当下的呼吸感。',
     use: '找一个大主题（生肖、节气、器物），先挖出它背后真正在意的文化情绪，再换一种材质、一套现代图形语言去表达——旧符号不必照搬，可以重新设计它的“呈现方式”。',
     tags: ['东方美学', '生肖羊', '国潮', '玉雕质感', '柿蒂纹'],
-    source: '来源：小红书 @稻草 · #生肖羊 #美陈设计 #IP设计'
+    source: '来源：小红书 @稻草 · 同作者 B站投稿 <a href="https://www.bilibili.com/video/BV1C91mz6Eei/" target="_blank" rel="noopener noreferrer">《吉羊·如意》手搓建模和手绘贴图还有搞头吗</a> · 站酷主页 <a href="https://www.zcool.com.cn/u/ZMjY5NDA1Ng==" target="_blank" rel="noopener noreferrer">稻草</a> · #生肖羊 #美陈设计 #IP设计'
+  },
+  {
+    id: 'opus-xmas',
+    title: '铃动圣诞',
+    cat: 'visual', catLabel: '视觉 · AI 短片', glass: 'warm', ratio: '16/9',
+    cover: 'assets/opus-xmas-cover-opt.jpg',
+    video: 'assets/video/opus-xmas/master.m3u8',
+    videoFallback: 'assets/video/opus-xmas/fallback-360.mp4',
+    sum: '金铃系着红丝带，穿行二十余个圣诞微缩场景，汇成一支暖冬短片。',
+    idea: '这是一支由 Claude Opus 5.6 生成的圣诞短片：一根红丝带牵着一只金铃作为贯穿全片的线索，连续穿过极光雪原、冰晶碎旋、微缩小镇、针织驯鹿纹样、黄铜齿轮机械、姜饼村落、玩具火车、旋转木马、降临节日历小屋与暖炉客厅等二十多个质感迥异的圣诞场景。它把“转场”做成了叙事：铃铛和丝带既是挂件也是镜头牵引物，场景之间靠冰、毛毡、织线、黄铜、木与糖霜等材质切换来分章，每个小空间都有独立的光影、景深与飘雪。情绪由冷夜到暖屋一路收拢，最终落在窗内“圣诞快乐 MERRY CHRISTMAS”与“欢迎回家”的吊牌上，把节日里“归家”的心意稳稳接住。放在 AI 创作的语境里看，它的看点不是单帧画面，而是围绕“铃铛、丝带、冬季节日”这一统一母题，做足一整套连续镜头与材质语言。',
+    use: '做系列画面或短片时，先定一个贯穿始终的小物件和一条情绪主线（由冷到暖、由外到家），让镜头牵着它穿过不同材质与场景；比一屏堆满元素更耐看，也更容易让观众记住。',
+    tags: ['AI 短片', '圣诞主题', '微缩场景', '转场设计', '暖冬氛围'],
+    source: '来源：哔哩哔哩 @悬剑听泉_Vincent · <a href="https://www.bilibili.com/video/BV1iUS8zREoW/" target="_blank" rel="noopener noreferrer">原帖：当你把opus5.6 逼到极限做出的圣诞视频</a>'
   }
 ];
 
@@ -1869,7 +1882,7 @@ function initOceanDive () {
   function cardHTML (it, i) {
     const on = isFav(it.id);
     return (
-      '<article class="card" data-id="' + esc(it.id) + '" data-glass="' + esc(it.glass || 'prism') + '" style="--i:' + (i % 9) + '" tabindex="0" role="button" aria-label="打开灵感：' + esc(it.title) + '">' +
+      '<article class="card" data-id="' + esc(it.id) + '" data-glass="' + esc(it.glass || 'prism') + '" data-ratio="' + esc(it.ratio || '4/3') + '" style="--i:' + (i % 9) + '" tabindex="0" role="button" aria-label="打开灵感：' + esc(it.title) + '">' +
         '<div class="card-media">' +
           '<img src="' + esc(it.cover) + '" alt="' + esc(it.title) + '" loading="lazy" decoding="async" fetchpriority="low">' +
           '<span class="tag">' + esc(it.catLabel) + '</span>' +

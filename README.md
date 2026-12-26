@@ -3,6 +3,7 @@
 把好设计拆开，看看它为什么好。—— 一个帮助寻找创意的灵感库站点，视觉上做成一本「深海科考手记 / 编辑部档案」。
 
 - 纯静态单页站点（`index.html` 内联 CSS、`assets/app.js` 承载脚本、字体自托管在 `assets/fonts/`、视频转码与播放器放在 `assets/video/` 与 `assets/vendor/`、海面与深海摄影素材放在 `assets/ocean/`），部署在 GitHub Pages：<https://wangbulaw.github.io/>
+- 灵感卡片素材按卡片 id 组织：封面为 `assets/<id>-cover.jpg`（原图保留）与 `assets/<id>-cover-opt.jpg`（压缩版），HLS 播放列表、分片与兜底 MP4 放在 `assets/video/<id>/`（《吉羊·如意》沿用 `assets/video/` 根目录）
 - 深海背景（真实摄影素材 + 滚动下潜）：首屏是真实拍摄的落日海面与深色浪带，向下滚动时海面像水线一样升出画面，镜头贴海面入水，穿过青蓝光柱与气泡，再一路下潜到 10,935 m 的海底（挑战者深渊深度）
   - `#ocean-bg`：固定铺满视口的 DOM 分层——真实海面视频（Mixkit #33797，裁切到水线约 47% 处，首屏上方露出天空、下方为大片海面）→ 入水光柱视频（Mixkit #35659）→ 五段深水色阶（透光带 / 暮光带 / 午夜带 / 深渊带 / 超深渊带）→ NOAA 深海海床照片（约 9,150 m 起从下方浮现）；不再使用 WebGL 着色器画海面
   - `#ocean-life`：2D Canvas 粒子层，包含入水气泡、克制的海雪与发光浮游生物、按深度分层随机偶遇的 15 种真实海洋生物照片（见下文），点击空白水域会荡开声呐涟漪并惊动附近生物
@@ -14,8 +15,8 @@
 - 卡片墙是浅浅的 3D 球面：卡片居中排在一颗大球正面，JS 按每张卡片离球心的距离写入水平 / 垂直小偏角（最大 9° / 4.5°）与沿球面的后退量，卡片越多整体仍只是一段小弧面；悬停时卡片朝观众微微浮起
 - 字体系统（3 套字体分工）：`Noto Serif SC` 宋体用于主标题、分区标题、卡片与弹层标题、品牌字标；`Noto Sans SC` 用于导航、按钮、正文与说明文字；`IBM Plex Mono` 等宽字用于编号、深度数字、计数与小型标记
 - 交互：搜索框悬停时外框上靠近指针的一段变亮，聚焦时整圈外框变亮，点击时从落点沿外框荡开一圈涟漪；卡片悬停时柔光随指针移动，点击时荡开一圈涟漪并通过搜索框回应
-- 灵感库目前只收录一张真实作品卡片《吉羊·如意》，网格末尾的空白 ＋ 卡片是留给下一张灵感的位置；详情弹层里的视频做了 5 档 HLS 自适应码率，弱网会自动降到 180P 继续流畅播放（见下文「弱网视频播放」）
-- 添加新卡片：把素材放进 `assets/`，在 `assets/app.js` 的 `INSPIRATIONS` 数组里按现有格式补一条记录即可
+- 灵感库目前收录两张真实作品卡片：《吉羊·如意》（玉雕生肖羊 IP）与《铃动圣诞》（AI 圣诞短片），网格末尾的空白 ＋ 卡片是留给下一张灵感的位置；每张卡片各带一条 5 档 HLS 自适应码率流 + 兜底 MP4，弱网会自动降到最低档继续流畅播放（见下文「弱网视频播放」）
+- 添加新卡片：把素材放进 `assets/`，在 `assets/app.js` 的 `INSPIRATIONS` 数组里按现有格式补一条记录即可。字段约定：`cat` 只能取 `visual / space / life / product`；`glass` 只能取 `warm / prism`；`note`（原帖文案截图）无则省略该键，不要留空字符串；封面比例在 `ratio` 写 `4/3`（默认）或 `16/9`；`source` 为 HTML 直插（`innerHTML`），可挂 `<a target="_blank" rel="noopener noreferrer">` 链接，但普通文本里的 `<`、`&` 需手工转义为 `&lt;`、`&amp;`，URL 仅限 http/https
 
 ## 反 AI 感设计（参考高星标开源规则）
 
@@ -71,19 +72,19 @@
 - **视觉层延后到首屏绘制之后启动**：`bootVisuals()` 用两次 `requestAnimationFrame` + `requestIdleCallback`（带 1.5 s 兜底）再编译液态玻璃着色器并启动海面下潜循环；入水视频、15 张生物照片与海床图在 `load` 之后 0.7–1.5 s 才懒加载，不与首屏海面抢带宽
 - **按需渲染与画质控制**：海面与下潜背景不再跑 WebGL 着色器（去掉原 `renderScale` 自适应逻辑）；粒子层 DPR 上限 1.5 并封顶 240 万像素；海面视频滚出首屏后自动暂停，入水视频离开浅水段后自动暂停，标签页隐藏时跳过整帧；搜索框 / 导航 / 卡片玻璃 DPR 上限同样为 1.5；搜索框与导航玻璃在离屏（`IntersectionObserver`）、导航收起或标签页隐藏时完全跳过着色器绘制；卡片玻璃在后台标签页暂停
 - **减少每帧布局读取与样式写入**：滚动高度改为缓存值（`ResizeObserver` 触发更新），不再每帧读 `document.scrollHeight`
-- **压缩封面图**：`assets/jiyang-cover.jpg` 1988×1491 / 306 KB 生成为 `assets/jiyang-cover-opt.jpg` 900×675 / 85 KB（约 −72%），并加 `loading="lazy" decoding="async" fetchpriority="low"`
+- **压缩封面图**：`assets/jiyang-cover.jpg` 1988×1491 / 306 KB 生成为 `assets/jiyang-cover-opt.jpg` 900×675 / 85 KB（约 −72%）；`assets/opus-xmas-cover.jpg` 1916×1080 / 1,535,834 B 生成为 `assets/opus-xmas-cover-opt.jpg` 960×540 / 74,341 B（约 −95.2%，原图保留），并加 `loading="lazy" decoding="async" fetchpriority="low"`
 
 本机无头 Chrome 实测（1600×900，本地 HTTP，修改前后同一环境）：FCP 1,368 ms → 684 ms；DOMContentLoaded 1,610 ms → 89 ms；`load` 1,716 ms → 109 ms；首屏阻塞的外部样式请求由 1 个（673 KB CSS）降为 0；DPR=2 时粒子画布由 3200×1800 降到 2066×1162，rAF 中位帧间隔保持 16.7 ms。注：GitHub Pages 本身的 TTFB 受网络线路影响，无法通过前端代码改变。
 
 ## 弱网视频播放（HLS 自适应码率）
 
-详情弹层里的《吉羊·如意》原是一个 15 MB 的单文件 MP4（约 2 Mbps、关键帧稀疏），弱网下只能干等且无法降质。现在改为 **多码率 HLS 自适应流 + 兜底 MP4**，让 200–500 kbps 的差网络也能边下边播：
+详情弹层里的《吉羊·如意》原是一个 15 MB 的单文件 MP4（约 2 Mbps、关键帧稀疏），弱网下只能干等且无法降质。现在改为 **多码率 HLS 自适应流 + 兜底 MP4**，让 200–500 kbps 的差网络也能边下边播。两张卡片各自携带一条独立 HLS 流，分目录存放：《吉羊·如意》在 `assets/video/` 根目录，《铃动圣诞》在 `assets/video/opus-xmas/`：
 
 - 播放器采用 GitHub 上星标最高的 HLS 播放库 [video-dev/hls.js](https://github.com/video-dev/hls.js)（约 17,100★，Apache-2.0）的 **1.7.5 light 构建**（`assets/vendor/hls.light.min.js`，原始 389 KB / gzip 约 120 KB，许可文件同目录 `hls.js.LICENSE.txt`）
   - 不占首屏：页面 `load` 后空闲时低优先级预取；鼠标悬停 / 手指触摸到视频卡片时也会提前预热；`saveData` 或 2G 网络跳过预取
   - Chrome / Edge / Firefox / Android 用 hls.js（MSE）接管，保证起始码率、缓冲上限与升降档策略可控；Safari 与 iOS 浏览器走原生 HLS 播放
   - 关闭弹层即销毁 hls.js 实例并停止后续分片请求
-- 用 `ffmpeg` 8.0.1 把源视频转成 5 档码率（2 秒分片、每档 31 段、独立关键帧、VOD，总约 25.4 MB 放在 `assets/video/`，源文件 `assets/jiyang-video.mp4` 保留不再被页面引用）：
+- **《吉羊·如意》流（`assets/video/`）**：用 `ffmpeg` 8.0.1 把源视频 `assets/jiyang-video.mp4`（保留不再被页面引用）转成 5 档码率（2 秒分片、每档 31 段、独立关键帧、VOD，总约 25.4 MB）：
 
 | 档位 | 分辨率 | 实测视频+音频码率 | 2 秒分片 | 整段 60 秒流量 |
 | --- | --- | --- | --- | --- |
@@ -94,12 +95,96 @@
 | 720P | 1280×720 | 约 1,275 kbps | 约 230–440 KB | 约 9.1 MB |
 
   另转了一份 `assets/video/fallback-360.mp4`（360P，3.3 MB，faststart），在 hls.js 脚本加载失败、不支持 MSE 或多次重试仍失败时自动接管，原生 `<video>` 直接播放。
+
+- **《铃动圣诞》流（`assets/video/opus-xmas/`）**：源视频 1280×720、30 fps、H.264 + AAC-LC、时长 121.62 s、28.47 MB（源文件未入库）；五档各 61 个 2 秒分片、`#EXT-X-VERSION:6`、`PLAYLIST-TYPE:VOD`、独立关键帧，H.264 Main@L3.1（720p 为 High@L3.1）+ AAC-LC 48 kHz 立体声，30 fps 与源片一致。五档实测参数（ffprobe + 分片字节回算）：
+
+| 档位 | 分辨率 | 分片数 | 实测总码率 | 音频码率（实测） | 编码 / Profile |
+| --- | --- | --- | --- | --- | --- |
+| 180p | 320×180 | 61 | 182.4 kbps | 51.7 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
+| 240p | 426×240 | 61 | 278.8 kbps | 51.7 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
+| 360p | 640×360 | 61 | 428.3 kbps | 67.3 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
+| 480p | 854×480 | 61 | 631.7 kbps | 101.6 kbps | H.264 Main@L3.1 + AAC-LC 48 kHz 立体声 |
+| 720p | 1280×720 | 61 | 978.6 kbps | 132.9 kbps | H.264 High@L3.1 + AAC-LC 48 kHz 立体声 |
+
+  整目录 `assets/video/opus-xmas/` 合计 43,116,057 B（41.12 MiB；五档 HLS 36.25 MiB + 主播放列表 + 兜底 MP4）；兜底 `assets/video/opus-xmas/fallback-360.mp4` 5,108,864 B（640×360，30 fps，H.264 Main@L3.1 + AAC-LC，`+faststart`，时长 121.621 s）。ABR 播放时同一时刻只下载一档，不会五档叠加。
+
+  转码实际命令（`SRC` 为源视频绝对路径，`OUTDIR` 为 `assets/video/opus-xmas/<档>/`；参数风格沿用《吉羊·如意》：libx264、`-g 60`（2 秒 GOP @30fps）、`-sc_threshold 0` 锁定关键帧对齐、AAC-LC、`-f hls -hls_time 2 -hls_playlist_type vod`、`independent_segments`、yuv420p、lanczos 缩放）：
+
+  ```
+  # 180p（320×180，视频 100k / 音频 48k）
+  ffmpeg -y -hide_banner -i "SRC.mp4" ^
+    -vf scale=320:180:flags=lanczos ^
+    -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
+    -b:v 100k -maxrate 130000 -bufsize 200000 ^
+    -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -c:a aac -b:a 48k -ar 48000 -ac 2 ^
+    -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
+    -hls_flags independent_segments ^
+    -hls_segment_filename "OUTDIR/seg_%03d.ts" "OUTDIR/index.m3u8"
+
+  # 240p（426×240，视频 200k / 音频 48k）
+  ffmpeg -y -hide_banner -i "SRC.mp4" ^
+    -vf scale=426:240:flags=lanczos ^
+    -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
+    -b:v 200k -maxrate 260000 -bufsize 400000 ^
+    -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -c:a aac -b:a 48k -ar 48000 -ac 2 ^
+    -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
+    -hls_flags independent_segments ^
+    -hls_segment_filename "OUTDIR/seg_%03d.ts" "OUTDIR/index.m3u8"
+
+  # 360p（640×360，视频 340k / 音频 64k）
+  ffmpeg -y -hide_banner -i "SRC.mp4" ^
+    -vf scale=640:360:flags=lanczos ^
+    -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
+    -b:v 340k -maxrate 442000 -bufsize 680000 ^
+    -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -c:a aac -b:a 64k -ar 48000 -ac 2 ^
+    -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
+    -hls_flags independent_segments ^
+    -hls_segment_filename "OUTDIR/seg_%03d.ts" "OUTDIR/index.m3u8"
+
+  # 480p（854×480，视频 520k / 音频 96k）
+  ffmpeg -y -hide_banner -i "SRC.mp4" ^
+    -vf scale=854:480:flags=lanczos ^
+    -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
+    -b:v 520k -maxrate 676000 -bufsize 1040000 ^
+    -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -c:a aac -b:a 96k -ar 48000 -ac 2 ^
+    -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
+    -hls_flags independent_segments ^
+    -hls_segment_filename "OUTDIR/seg_%03d.ts" "OUTDIR/index.m3u8"
+
+  # 720p（1280×720，视频 850k / 音频 128k，High Profile）
+  ffmpeg -y -hide_banner -i "SRC.mp4" ^
+    -vf scale=1280:720:flags=lanczos ^
+    -c:v libx264 -profile:v high -level 3.1 -preset medium -pix_fmt yuv420p ^
+    -b:v 850k -maxrate 1105000 -bufsize 1700000 ^
+    -g 60 -keyint_min 60 -sc_threshold 0 ^
+    -c:a aac -b:a 128k -ar 48000 -ac 2 ^
+    -f hls -hls_time 2 -hls_list_size 0 -hls_playlist_type vod ^
+    -hls_flags independent_segments ^
+    -hls_segment_filename "OUTDIR/seg_%03d.ts" "OUTDIR/index.m3u8"
+
+  # 兜底 MP4（640×360，faststart）
+  ffmpeg -y -hide_banner -i "SRC.mp4" ^
+    -vf scale=640:360:flags=lanczos ^
+    -c:v libx264 -profile:v main -level 3.1 -preset medium -pix_fmt yuv420p ^
+    -b:v 280k -maxrate 320k -bufsize 560k ^
+    -c:a aac -b:a 64k -ar 48000 -ac 2 ^
+    -movflags +faststart "assets/video/opus-xmas/fallback-360.mp4"
+
+  # 封面压缩版（960×540，JPEG）
+  ffmpeg -y -hide_banner -i "SRC_COVER.jpg" -vf scale=960:540 -q:v 3 "assets/opus-xmas-cover-opt.jpg"
+  ```
+
+  自检记录：五档 `index.m3u8` 均可解析、时长均为 121.600 s（源 121.621 s，末分片 1.6 s）；五档各 61 条分片引用与磁盘文件一一对应、主播放列表五档路径齐全；兜底 MP4 ffprobe 可读（640×360，121.621 s，5,108,864 B，faststart 已写入）；360p 与 720p 全量解码（`ffmpeg -v error -i <档>/index.m3u8 -f null -`）返回码 0、无坏段 / 解码错误；压缩封面目检「圣诞快乐 / MERRY CHRISTMAS」文字清晰。720p 音频实测 132.9 kbps，略高于 128k 目标值，按实测如实记录。
 - 一律从最低档 180P 秒开，随后完全交给 hls.js 的 ABR 根据实测分片速度自动逐档升清（首次线上实测发现浏览器自带的「网络很好」估计对 GitHub Pages 长线路不可靠，按它从 360P 起播会白等 5 秒；180P 首片只有约 35 KB，先出画面再升清最稳）
 - 策略偏保守：`abrEwmaDefaultEstimate 420 kbps`、升档阈值 `abrBandWidthUpFactor 0.58`（要留足约 1.7 倍余量才升档）、最多预取 24 秒且缓冲不超过 2.4 MB、分片最多重试 8 次；`MEDIA_ERROR` 先 `recoverMediaError()`、`NETWORK_ERROR` 先 `startLoad()`，仍失败再切兜底 MP4
 - 播放器界面：左上角画质角标实时显示 `自动画质 · 360P`（≤ 240P 时圆点转为琥珀色提示网络较弱）；缓冲时显示「缓冲中… 网络较慢时会自动降低清晰度」浮层；`preload="none"` 只在打开弹层时才请求视频
-- 视频转码由 `agent/build_hls.py` 完成，本机验证脚本为 `agent/gzip_server.py`（带 gzip 的本地静态服务）与 `agent/video_probe.mjs`（无头 Chrome + CDP 网络节流）
+- 转码在本机用 `ffmpeg` 8.0.1 完成；构建脚本与本机验证工具（本地静态服务、无头 Chrome + CDP 网络节流）仅在本机使用，不随站点分发
 
-本机无头 Chrome 用 CDP 做网络节流实测（同时用本地 gzip 静态服务近似 GitHub Pages 的压缩传输；桌面 1600×900，除标注外为预热后打开弹层）：
+本机无头 Chrome 用 CDP 做网络节流实测（《吉羊·如意》流；同时用本地 gzip 静态服务近似 GitHub Pages 的压缩传输；桌面 1600×900，除标注外为预热后打开弹层）：
 
 | 场景 | 画质变化 | 结果 |
 | --- | --- | --- |
@@ -197,9 +282,19 @@
 - **Pexels（Pexels License）**：沙丁鱼群 #2422181、蝠鲼 #7759191、玳瑁 #4781965
 - **Pixnio（免费使用）**：海月水母 Aurelia — <https://pixnio.com/it/media/invertebrato-meduse-animale-profondo-fauna>
 
+### 灵感卡片作品来源
+
+- **《吉羊·如意》**：作者稻草（长沙，平面设计师 / 非遗动态创意艺术家）。本站署名保留「小红书 @稻草」纯文本——小红书原帖与主页链接未能取得可打开、可核验的地址（网页端需登录，旧短链已失效），未挂链接。已验证可点击链接：同作者 B 站投稿 <https://www.bilibili.com/video/BV1C91mz6Eei/>《吉羊·如意》手搓建模和手绘贴图还有搞头吗、站酷主页 <https://www.zcool.com.cn/u/ZMjY5NDA1Ng==>（作者昵称「稻草」）。
+- **《铃动圣诞》**：作者悬剑听泉_Vincent（B 站 UP 主，mid `2331814`）。原帖 <https://www.bilibili.com/video/BV1iUS8zREoW/>《当你把opus5.6 逼到极限做出的圣诞视频》，发布于 2026-12-25；封面文件 MD5 与官方封面逐字节一致，视频左上角水印与 UP 主昵称一致，归属经标题、作者、发布时间、时长、封面、水印六项互证。
+- 两张卡片的视频与封面均为用户提供的公开作品素材，仅作灵感学习陈列，版权归原作者所有；本站的压缩、转码与切片不改变作品归属。卡片弹层的「来源」字段已挂上核对无误的原帖 / 主页可点击链接；后续若在小红书 App 内核验到《吉羊·如意》原帖地址，可再补充进 `source` 字段。
+
 原始大图与下载元数据未随站点分发；最终上线的是裁切、调色并压缩后的 WebP 与 MP4（`assets/ocean/` 合计约 2.2 MB，其中首屏只加载约 1.3 MB 的海面视频与海报）。
 
 ## 开源软件与许可（视频播放）
 
 - **[video-dev/hls.js](https://github.com/video-dev/hls.js)** 1.7.5（Apache-2.0）：`assets/vendor/hls.light.min.js` 取自 npm 官方包 `hls.js@1.7.5` 的 `dist/hls.light.min.js`，未修改；完整许可见 `assets/vendor/hls.js.LICENSE.txt`
-- 视频转码使用 `ffmpeg` 8.0.1（仅作为构建工具在本机使用，不随站点分发）；HLS 分片与兜底 MP4 均由用户提供的《吉羊·如意》原视频生成
+- 视频转码使用 `ffmpeg` 8.0.1（仅作为构建工具在本机使用，不随站点分发）；两张卡片的 HLS 分片与兜底 MP4 分别由各自原视频生成（作品归属见上文「灵感卡片作品来源」）
+
+## 更新记录
+
+- 2026-12-26：新增第二张灵感卡片《铃动圣诞》（`opus-xmas`，视觉 · AI 短片，五档 HLS + 兜底 MP4）；《吉羊·如意》来源区补上已验证的 B 站投稿与站酷主页链接；卡片封面比例支持按卡片 `4:3` / `16:9` 切换（新卡 16:9 完整保留窗景封面）
