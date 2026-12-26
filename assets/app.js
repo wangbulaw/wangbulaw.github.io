@@ -3112,6 +3112,470 @@ function initOceanDive () {
 })();
 
 /* ============================================================
+   六·五、点击水波 / 长按蓄力声呐冲击（Canvas 2D 交互叠加层）
+   - 普通点击（按下 → 松开，未拖动）：在落点荡开一圈克制的水波（3 道细环 + 柔光 + 几粒水珠，约 0.5 s 收尾）；
+   - 长按 ≥ HOLD_MS（460 ms）进入蓄力：落点出现核心柔光、外环刻度与进度弧，还有向心聚拢的光点，
+     强度随按住时长线性增长，约 620 ms 蓄满（总按住 ≈ 1.08 s）后到顶不再增长；
+   - 蓄力后松开：触发强水波冲击 + 雷达/声呐扫描——多道扩散环、旋转扫描扇 + 刻度余晖环、
+     冷白/冰青色大范围径向辉光，配合 CSS mix-blend-mode: plus-lighter 真正提亮下方页面内容；
+   - 不拦截原有点击：只做 passive 监听，从不 preventDefault（仅「触摸蓄力中」压住系统右键菜单与划词）；
+     输入框 / 文本域 / 可编辑区不触发；位移超 10px（拖动）、滚轮 / 滚动、右键、pointercancel、
+     窗口失焦、切后台、Esc 都会取消本次手势；
+   - 性能：零外部依赖、零新增网络请求；全局仅 1 个 rAF，空闲立即停并把画布 display:none；
+     DPR 上限 2；粒子总量 ≤ 140、环 ≤ 36；标签页隐藏暂停；prefers-reduced-motion 下完全不启用；
+   - 调试：window.__rippleFx 暴露只读统计（供自动化验证用，不参与业务逻辑）。
+   ============================================================ */
+function initRippleRadar () {
+  if (window.__rippleFx && window.__rippleFx.version) return;   /* 防重复初始化 */
+  const doc = document;
+  const TAU = Math.PI * 2;
+  const HOLD_MS = 460;          /* 长按进入蓄力的阈值（ms） */
+  const CHARGE_MS = 620;        /* 蓄力从 0 涨满的时长（ms） */
+  const MOVE_TOL = 10;          /* 位移超过该像素即视为拖动 → 取消 */
+  const DPR_CAP = 2;
+  const MAX_PARTICLES = 140;
+  const MAX_RINGS = 36;
+
+  /* 冷白 / 冰青色板（只用于叠加提亮，保持克制、不刺眼） */
+  const RGB_CORE = '238,251,255';
+  const RGB_ICE  = '198,242,255';
+  const RGB_CYAN = '148,226,255';
+  const RGB_DEEP = '96,196,246';
+
+  const mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function reduced () { return !!(mq && mq.matches); }
+
+  const canvas = doc.createElement('canvas');
+  canvas.id = 'ripple-fx';
+  canvas.setAttribute('aria-hidden', 'true');
+  doc.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) { canvas.remove(); return; }
+
+  let W = 0, H = 0, DPR = 1;
+  let raf = 0;
+  let gesture = null;     /* 当前跟踪的唯一手势 */
+  let holdTimer = 0;
+
+  const rings = [];       /* 扩散环 { x,y,t0,life,delay,r0,r1,w0,w1,alpha,rgb,ease } */
+  const particles = [];   /* 飞散水珠 / 火花 { x0,y0,vx,vy,t0,life,size,alpha,rgb,drag,streak } */
+  const flashes = [];     /* 径向辉光 { x,y,t0,life,r0,r1,peak,rgb,attack,pow } */
+  const sweeps = [];      /* 雷达扫描扇 { x,y,t0,life,R,k } */
+  const ticks = [];       /* 刻度余晖环 { x,y,t0,life,R,k } */
+
+  const stats = { clicks: 0, shocks: 0, cancelled: 0, holds: 0, maxCharge: 0, frames: 0, rafStarted: 0, lastShockK: 0 };
+
+  function now () { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function clamp01 (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function easeOutCubic (p) { p = 1 - p; return 1 - p * p * p; }
+  function easeOutQuad (p) { p = 1 - p; return 1 - p * p; }
+  function rgba (rgb, a) { return 'rgba(' + rgb + ',' + (a < 0 ? 0 : a).toFixed(3) + ')'; }
+  function rand (a, b) { return a + Math.random() * (b - a); }
+
+  function fit () {
+    DPR = Math.min(DPR_CAP, Math.max(1, window.devicePixelRatio || 1));
+    W = Math.max(1, Math.round(window.innerWidth));
+    H = Math.max(1, Math.round(window.innerHeight));
+    const cw = Math.round(W * DPR), ch = Math.round(H * DPR);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+  }
+
+  function alive () {
+    return !!((gesture && gesture.phase === 'charge') || rings.length || particles.length || flashes.length || sweeps.length || ticks.length);
+  }
+  function wake () {
+    if (!raf) { raf = window.requestAnimationFrame(tick); stats.rafStarted++; }
+    if (canvas.style.display !== 'block') canvas.style.display = 'block';
+  }
+  function sleep () {
+    raf = 0;
+    ctx.clearRect(0, 0, W, H);
+    if (canvas.style.display !== 'none') canvas.style.display = 'none';
+  }
+
+  function bounded (arr, max) { if (arr.length > max) arr.splice(0, arr.length - max); }
+
+  /* ---------- 触发：普通点击水波 ---------- */
+  function fireClick (x, y) {
+    const t0 = now();
+    stats.clicks++;
+    flashes.push({ x: x, y: y, t0: t0, life: 0.34, r0: 8, r1: 76, peak: 0.15, rgb: RGB_CYAN, attack: 0.016, pow: 1.8 });
+    rings.push({ x: x, y: y, t0: t0, life: 0.30, delay: 0, r0: 3, r1: 22, w0: 1.8, w1: 0.5, alpha: 0.50, rgb: RGB_CORE, ease: 2.4 });
+    rings.push({ x: x, y: y, t0: t0, life: 0.46, delay: 0, r0: 5, r1: 44, w0: 1.5, w1: 0.4, alpha: 0.50, rgb: RGB_ICE, ease: 2.2 });
+    rings.push({ x: x, y: y, t0: t0, life: 0.50, delay: 0.065, r0: 4, r1: 66, w0: 1.0, w1: 0.3, alpha: 0.26, rgb: RGB_CYAN, ease: 2.0 });
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      if (particles.length >= MAX_PARTICLES) break;
+      const ang = (i / n) * TAU + rand(-0.25, 0.25);
+      const sp = rand(28, 74);
+      particles.push({ x0: x + Math.cos(ang) * 4, y0: y + Math.sin(ang) * 4, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, t0: t0 + rand(0, 0.03), life: rand(0.28, 0.42), size: rand(0.8, 1.6), alpha: 0.42, rgb: RGB_ICE, drag: 5.2, streak: 0 });
+    }
+    bounded(flashes, 12); bounded(rings, MAX_RINGS); bounded(particles, MAX_PARTICLES);
+    wake();
+  }
+
+  /* ---------- 触发：长按蓄力松开后的强水波 + 雷达声呐冲击（k: 0.55 → 1） ---------- */
+  function fireShock (x, y, k) {
+    const t0 = now();
+    k = Math.max(0.5, Math.min(1, k || 1));
+    stats.shocks++; stats.lastShockK = Math.round(k * 100) / 100;
+    const base = Math.min(Math.max(W, H) * 0.52, 760);
+    const R = Math.max(280, base * (0.72 + 0.28 * k));
+    /* 1) 照亮环境的径向辉光（大而柔、缓慢衰减，不刺眼；稍慢的二次余晖让照亮感更持续） */
+    flashes.push({ x: x, y: y, t0: t0, life: 1.05, r0: 26, r1: R * 1.12, peak: 0.38 * k, rgb: RGB_CYAN, attack: 0.06, pow: 1.7 });
+    flashes.push({ x: x, y: y, t0: t0, life: 1.5, r0: R * 0.35, r1: R * 1.25, peak: 0.13 * k, rgb: RGB_DEEP, attack: 0.16, pow: 1.4 });
+    /* 2) 击水前沿：一圈很快的粗环，利落不拖泥带水 */
+    rings.push({ x: x, y: y, t0: t0, life: 0.46, delay: 0, r0: 10, r1: R * 0.52, w0: 3.0, w1: 0.8, alpha: 0.62 * k, rgb: RGB_CORE, ease: 2.6 });
+    /* 3) 多道扩散环（水面被砸出一圈圈波纹） */
+    rings.push({ x: x, y: y, t0: t0, life: 0.95, delay: 0.04, r0: 8, r1: R * 0.72, w0: 2.0, w1: 0.5, alpha: 0.40 * k, rgb: RGB_ICE, ease: 2.0 });
+    rings.push({ x: x, y: y, t0: t0, life: 1.15, delay: 0.16, r0: 8, r1: R * 0.92, w0: 1.6, w1: 0.4, alpha: 0.28 * k, rgb: RGB_CYAN, ease: 1.8 });
+    rings.push({ x: x, y: y, t0: t0, life: 1.35, delay: 0.30, r0: 8, r1: R * 1.10, w0: 1.2, w1: 0.3, alpha: 0.18 * k, rgb: RGB_DEEP, ease: 1.7 });
+    /* 4) 雷达扫描扇 + 刻度余晖环 */
+    sweeps.push({ x: x, y: y, t0: t0, life: 1.3, R: R * 0.92, k: k });
+    ticks.push({ x: x, y: y, t0: t0, life: 1.38, R: R * 0.60, k: k });
+    /* 5) 中心爆闪 + 向外飞散的粒子 */
+    flashes.push({ x: x, y: y, t0: t0, life: 0.34, r0: 4, r1: 46 * (0.7 + 0.3 * k), peak: 0.5 * k, rgb: RGB_CORE, attack: 0.014, pow: 2.2 });
+    const n = Math.round(16 + 24 * k);
+    for (let i = 0; i < n; i++) {
+      if (particles.length >= MAX_PARTICLES) break;
+      const ang = rand(0, TAU);
+      const sp = rand(0.30, 1.05) * R * 1.5;
+      particles.push({ x0: x, y0: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, t0: t0 + rand(0, 0.05), life: rand(0.55, 1.1), size: rand(1.0, 2.3), alpha: 0.62, rgb: i % 3 === 0 ? RGB_CORE : (i % 3 === 1 ? RGB_ICE : RGB_CYAN), drag: 3.4, streak: 1 });
+    }
+    bounded(rings, MAX_RINGS); bounded(flashes, 12); bounded(sweeps, 3); bounded(ticks, 3); bounded(particles, MAX_PARTICLES);
+    wake();
+  }
+
+  /* ---------- 逐类绘制（返回 true 表示本帧后继续保留） ---------- */
+  function drawFlash (f, t) {
+    const age = (t - f.t0) / 1000;
+    if (age < 0) return true;
+    const u = age / f.life;
+    if (u >= 1) return false;
+    const a = Math.min(1, age / f.attack) * Math.pow(1 - u, f.pow) * f.peak;
+    if (a <= 0.0015) return true;
+    const r = f.r0 + (f.r1 - f.r0) * easeOutCubic(u);
+    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+    g.addColorStop(0, rgba(RGB_CORE, a));
+    g.addColorStop(0.38, rgba(f.rgb, a * 0.58));
+    g.addColorStop(1, rgba(f.rgb, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill();
+    return true;
+  }
+
+  function drawRing (r, t) {
+    const age = (t - r.t0) / 1000 - r.delay;
+    if (age < 0) return true;
+    const u = age / r.life;
+    if (u >= 1) return false;
+    const e = 1 - Math.pow(1 - u, r.ease);
+    const rad = r.r0 + (r.r1 - r.r0) * e;
+    const a = r.alpha * Math.pow(1 - u, 1.5);
+    if (a <= 0.002) return true;
+    ctx.strokeStyle = rgba(r.rgb, a);
+    ctx.lineWidth = r.w1 + (r.w0 - r.w1) * Math.pow(1 - u, 1.3);
+    ctx.beginPath(); ctx.arc(r.x, r.y, Math.max(0.5, rad), 0, TAU); ctx.stroke();
+    return true;
+  }
+
+  function drawParticle (p, t) {
+    const age = (t - p.t0) / 1000;
+    if (age < 0) return true;
+    const u = age / p.life;
+    if (u >= 1) return false;
+    const decay = Math.exp(-p.drag * age);
+    const k1 = (1 - decay) / p.drag;
+    const x = p.x0 + p.vx * k1, y = p.y0 + p.vy * k1;
+    const a = p.alpha * Math.pow(1 - u, 1.7);
+    if (a <= 0.002) return true;
+    if (p.streak) {
+      ctx.strokeStyle = rgba(p.rgb, a);
+      ctx.lineWidth = p.size;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + p.vx * decay * 0.034, y + p.vy * decay * 0.034); ctx.stroke();
+    } else {
+      ctx.fillStyle = rgba(p.rgb, a);
+      ctx.beginPath(); ctx.arc(x, y, p.size, 0, TAU); ctx.fill();
+    }
+    return true;
+  }
+
+  /* 雷达扫描扇：绕中心顺时针扫过一圈多，带拖尾余辉 + 前沿亮线 + 末端亮点 */
+  function drawSweep (e, t) {
+    const age = (t - e.t0) / 1000;
+    if (age < 0) return true;
+    if (age >= e.life) return false;
+    const env = Math.min(1, age / 0.05) * Math.pow(1 - age / e.life, 1.35);
+    if (env <= 0.002) return true;
+    const k = e.k;
+    const rr = e.R * (0.80 + 0.20 * easeOutCubic(Math.min(1, age / 0.30)));
+    const ang = -Math.PI / 2 + age * 5.1;   /* 1.3 s 约扫 1.05 圈 */
+    const span = 1.15;                       /* 拖尾角宽（约 66°） */
+    const N = 30;
+    for (let i = 0; i < N; i++) {
+      const a = ang - (i / N) * span;
+      const w = Math.pow(1 - i / N, 2.0);
+      const la = env * k * 0.07 * w;
+      if (la < 0.004) continue;
+      ctx.strokeStyle = rgba(i < 3 ? RGB_CORE : RGB_ICE, la);
+      ctx.lineWidth = Math.max(1, rr * 0.058);
+      ctx.beginPath();
+      ctx.moveTo(e.x + Math.cos(a) * rr * 0.07, e.y + Math.sin(a) * rr * 0.07);
+      ctx.lineTo(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr);
+      ctx.stroke();
+    }
+    /* 前沿亮线 */
+    ctx.strokeStyle = rgba(RGB_CORE, env * k * 0.42);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(e.x + Math.cos(ang) * 6, e.y + Math.sin(ang) * 6);
+    ctx.lineTo(e.x + Math.cos(ang) * rr, e.y + Math.sin(ang) * rr);
+    ctx.stroke();
+    /* 前沿末端亮点 */
+    const hx = e.x + Math.cos(ang) * rr, hy = e.y + Math.sin(ang) * rr;
+    const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, 16);
+    hg.addColorStop(0, rgba(RGB_CORE, 0.72 * env * k));
+    hg.addColorStop(1, rgba(RGB_CORE, 0));
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(hx, hy, 16, 0, TAU); ctx.fill();
+    return true;
+  }
+
+  /* 刻度余晖环：一圈短刻度，扫描束刚扫过的位置最亮、其后余辉渐暗（雷达屏的余晖感） */
+  function drawTicks (e, t) {
+    const age = (t - e.t0) / 1000;
+    if (age < 0) return true;
+    if (age >= e.life) return false;
+    const env = Math.min(1, age / 0.08) * Math.pow(1 - age / e.life, 1.5);
+    if (env <= 0.002) return true;
+    const k = e.k;
+    const R = e.R * (0.965 + 0.035 * easeOutCubic(Math.min(1, age / 0.35)));
+    const sweepAng = -Math.PI / 2 + age * 5.1;
+    ctx.strokeStyle = rgba(RGB_CYAN, 0.10 * env * k);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(e.x, e.y, R, 0, TAU); ctx.stroke();
+    const N = 48;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU - Math.PI / 2;
+      let behind = (sweepAng - a) % TAU;
+      if (behind < 0) behind += TAU;
+      const glow = Math.exp(-behind * 1.15);
+      const major = i % 4 === 0;
+      const len = (major ? 11 : 5.5) * (0.7 + 0.3 * k);
+      const la = env * k * (0.14 + 0.62 * glow) * (major ? 1 : 0.7);
+      if (la < 0.004) continue;
+      const c = Math.cos(a), s = Math.sin(a);
+      ctx.strokeStyle = rgba(major ? RGB_ICE : RGB_CYAN, la);
+      ctx.lineWidth = major ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(e.x + c * R, e.y + s * R);
+      ctx.lineTo(e.x + c * (R + len), e.y + s * (R + len));
+      ctx.stroke();
+    }
+    return true;
+  }
+
+  /* 蓄力反馈：核心柔光 + 外环刻度 + 进度弧 + 向心聚拢的光点；强度随按住时长涨到满 */
+  function drawCharge (t) {
+    const g = gesture;
+    const c = g.c;
+    const age = Math.max(0, (t - g.chargeT0) / 1000);
+    const x = g.x, y = g.y;
+    /* 核心柔光 */
+    const gr = 24 + 30 * c;
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, gr);
+    gg.addColorStop(0, rgba(RGB_CORE, 0.14 + 0.20 * c));
+    gg.addColorStop(0.45, rgba(RGB_CYAN, 0.07 + 0.10 * c));
+    gg.addColorStop(1, rgba(RGB_CYAN, 0));
+    ctx.fillStyle = gg;
+    ctx.beginPath(); ctx.arc(x, y, gr, 0, TAU); ctx.fill();
+    /* 核心亮点 */
+    ctx.fillStyle = rgba(RGB_CORE, 0.55 + 0.35 * c);
+    ctx.beginPath(); ctx.arc(x, y, 2.6 + 2.2 * c, 0, TAU); ctx.fill();
+    /* 蓄力外环 + 缓慢转动的刻度 */
+    const R0 = 30 + 8 * c;
+    ctx.strokeStyle = rgba(RGB_ICE, 0.20 + 0.26 * c);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(x, y, R0, 0, TAU); ctx.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = i * (TAU / 12) + age * 0.7;
+      const l = i % 3 === 0 ? 6.5 : 3.4;
+      ctx.strokeStyle = rgba(RGB_CYAN, 0.18 + 0.34 * c);
+      ctx.lineWidth = i % 3 === 0 ? 1.4 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * (R0 + 3), y + Math.sin(a) * (R0 + 3));
+      ctx.lineTo(x + Math.cos(a) * (R0 + 3 + l), y + Math.sin(a) * (R0 + 3 + l));
+      ctx.stroke();
+    }
+    /* 进度弧：从 12 点方向顺时针填满整圈 = 蓄满 */
+    const RA = R0 + 11;
+    const a0 = -Math.PI / 2, a1 = a0 + TAU * c;
+    ctx.strokeStyle = rgba(RGB_CORE, 0.48 + 0.38 * c);
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(x, y, RA, a0, a1); ctx.stroke();
+    const hx = x + Math.cos(a1) * RA, hy = y + Math.sin(a1) * RA;
+    const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, 10);
+    hg.addColorStop(0, rgba(RGB_CORE, 0.85));
+    hg.addColorStop(1, rgba(RGB_CORE, 0));
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(hx, hy, 10, 0, TAU); ctx.fill();
+    /* 向心聚拢的光点（循环滑向中心） */
+    for (let i = 0; i < 8; i++) {
+      const ph = ((age * 0.95 + i / 8) % 1);
+      const rr = 8 + (RA + 26 - 8) * Math.pow(1 - ph, 1.35);
+      const a = i * (TAU / 8) + age * 0.9;
+      const la = (0.16 + 0.5 * c) * Math.sin(Math.PI * ph);
+      if (la < 0.01) continue;
+      ctx.fillStyle = rgba(RGB_ICE, la);
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 1.5 + 1.1 * c, 0, TAU); ctx.fill();
+    }
+    /* 蓄满后：外圈缓慢呼吸提示（约 0.65 Hz，低频柔和，不闪烁） */
+    if (c >= 0.999) {
+      const br = 0.5 + 0.5 * Math.sin(age * 4.1);
+      ctx.strokeStyle = rgba(RGB_ICE, 0.10 + 0.10 * br);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y, RA + 7 + 1.5 * br, 0, TAU); ctx.stroke();
+    }
+  }
+
+  /* ---------- 全局唯一的 rAF：空闲即停 ---------- */
+  function tick (t) {
+    raf = 0;
+    if (doc.hidden) return;                      /* 后台暂停，回来时由 visibilitychange 按需重启 */
+    if (gesture && gesture.phase === 'charge') {
+      gesture.c = clamp01((t - gesture.t0 - HOLD_MS) / CHARGE_MS);
+      if (gesture.c > stats.maxCharge) stats.maxCharge = gesture.c;
+    }
+    ctx.clearRect(0, 0, W, H);
+    for (let i = flashes.length - 1; i >= 0; i--) { if (!drawFlash(flashes[i], t)) flashes.splice(i, 1); }
+    for (let i = rings.length - 1; i >= 0; i--) { if (!drawRing(rings[i], t)) rings.splice(i, 1); }
+    for (let i = sweeps.length - 1; i >= 0; i--) { if (!drawSweep(sweeps[i], t)) sweeps.splice(i, 1); }
+    for (let i = ticks.length - 1; i >= 0; i--) { if (!drawTicks(ticks[i], t)) ticks.splice(i, 1); }
+    for (let i = particles.length - 1; i >= 0; i--) { if (!drawParticle(particles[i], t)) particles.splice(i, 1); }
+    if (gesture && gesture.phase === 'charge') drawCharge(t);
+    stats.frames++;
+    if (alive()) raf = window.requestAnimationFrame(tick);
+    else sleep();
+  }
+
+  /* ---------- 手势跟踪 ---------- */
+  function isEditable (t) {
+    if (!t || t.nodeType !== 1) return false;
+    const tag = t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'OPTION') return true;
+    if (t.isContentEditable) return true;
+    return !!(t.closest && t.closest('[contenteditable="true"],[contenteditable=""]'));
+  }
+
+  function cancelGesture (why) {
+    if (!gesture) return;
+    if (gesture.phase === 'charge') stats.cancelled++;
+    clearTimeout(holdTimer); holdTimer = 0;
+    gesture = null;
+    if (!alive()) sleep();
+  }
+
+  function onDown (e) {
+    if (reduced()) return;
+    if (typeof e.button === 'number' && e.button !== 0) return;   /* 只认左键 / 触摸 / 笔尖；右键、中键、侧键不介入 */
+    if (isEditable(e.target)) return;                             /* 输入框 / 文本域 / 可编辑区不触发 */
+    if (gesture) { cancelGesture('multi'); return; }              /* 已有一指在手，再来一指：取消旧手势，不接管 */
+    fit();
+    gesture = { id: e.pointerId, pointerType: e.pointerType || 'mouse', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: now(), phase: 'pending', chargeT0: 0, c: 0 };
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function () {
+      holdTimer = 0;
+      if (!gesture || gesture.phase !== 'pending' || doc.hidden || reduced()) return;
+      gesture.phase = 'charge';
+      gesture.chargeT0 = now();
+      gesture.c = 0;
+      stats.holds++;
+      wake();
+    }, HOLD_MS);
+  }
+
+  function onMove (e) {
+    if (!gesture || e.pointerId !== gesture.id) return;
+    gesture.x = e.clientX; gesture.y = e.clientY;
+    const dx = e.clientX - gesture.x0, dy = e.clientY - gesture.y0;
+    if (dx * dx + dy * dy > MOVE_TOL * MOVE_TOL) cancelGesture('move');   /* 拖动 / 滚动 / 划词 → 取消 */
+  }
+
+  function onUp (e) {
+    if (!gesture || e.pointerId !== gesture.id) return;
+    const g = gesture;
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (dx * dx + dy * dy > MOVE_TOL * MOVE_TOL) { cancelGesture('move'); return; }
+    clearTimeout(holdTimer); holdTimer = 0;
+    gesture = null;
+    if (reduced()) { if (!alive()) sleep(); return; }
+    if (g.phase === 'charge') {
+      const c = clamp01((now() - g.t0 - HOLD_MS) / CHARGE_MS);
+      fireShock(e.clientX, e.clientY, 0.55 + 0.45 * c);
+    } else {
+      fireClick(e.clientX, e.clientY);
+    }
+  }
+
+  function onCancel (e) {
+    if (!gesture) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== gesture.id) return;
+    cancelGesture('cancel');
+  }
+
+  function onContextMenu (e) {
+    /* 仅「触摸长按蓄力中」压住系统右键菜单，保证蓄力不被打断；桌面右键菜单不受影响 */
+    if (gesture && gesture.phase === 'charge' && gesture.pointerType === 'touch') e.preventDefault();
+  }
+
+  function onVis () {
+    if (doc.hidden) {                                            /* 标签页隐藏：取消手势、清空效果并停 rAF */
+      cancelGesture('hidden');
+      rings.length = 0; particles.length = 0; flashes.length = 0; sweeps.length = 0; ticks.length = 0;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      sleep();
+    } else if (alive()) wake();
+  }
+
+  window.addEventListener('pointerdown', onDown, { capture: true, passive: true });
+  window.addEventListener('pointermove', onMove, { capture: true, passive: true });
+  window.addEventListener('pointerup', onUp, { capture: true, passive: true });
+  window.addEventListener('pointercancel', onCancel, { capture: true, passive: true });
+  window.addEventListener('pointerout', function (e) { if (e.pointerType === 'mouse' && !e.relatedTarget) cancelGesture('left'); }, { capture: true, passive: true });
+  window.addEventListener('blur', function () { cancelGesture('blur'); });
+  window.addEventListener('wheel', function () { cancelGesture('wheel'); }, { passive: true });
+  window.addEventListener('scroll', function () { cancelGesture('scroll'); }, { passive: true });
+  document.addEventListener('contextmenu', onContextMenu);
+  document.addEventListener('selectstart', function (e) { if (gesture && gesture.phase === 'charge') e.preventDefault(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cancelGesture('esc'); });
+  document.addEventListener('visibilitychange', onVis);
+  window.addEventListener('resize', function () { if (canvas.style.display === 'block') fit(); }, { passive: true });
+  window.addEventListener('orientationchange', function () { if (canvas.style.display === 'block') setTimeout(fit, 180); }, { passive: true });
+
+  /* 只读统计 + 测试触发入口（不参与业务逻辑） */
+  window.__rippleFx = {
+    version: 1,
+    holdMs: HOLD_MS,
+    chargeMs: CHARGE_MS,
+    stats: function () {
+      return {
+        clicks: stats.clicks, shocks: stats.shocks, cancelled: stats.cancelled, holds: stats.holds,
+        maxCharge: Math.round(stats.maxCharge * 1000) / 1000, frames: stats.frames,
+        raf: raf !== 0, rafStarted: stats.rafStarted, active: alive(),
+        display: canvas.style.display || 'none', dpr: DPR, w: W, h: H,
+        rings: rings.length, particles: particles.length, flashes: flashes.length, sweeps: sweeps.length, ticks: ticks.length,
+        reduced: reduced(), gesture: gesture ? gesture.phase : null, lastShockK: stats.lastShockK
+      };
+    },
+    fireClick: fireClick,
+    fireShock: fireShock
+  };
+}
+
+/* ============================================================
    七、视觉层延后启动：先让首屏的 HTML / CSS 完成绘制，再编译液态玻璃着色器
    并启动海面下潜与精灵循环，避免初始化卡住首屏
    ============================================================ */
@@ -3124,6 +3588,7 @@ function initOceanDive () {
     try { initSearchGlass(); } catch (e) { console.error('[search-glass]', e); }
     try { initNavGlass(); } catch (e) { console.error('[nav-glass]', e); }
     try { initOceanDive(); } catch (e) { console.error('[ocean]', e); }
+    try { initRippleRadar(); } catch (e) { console.error('[ripple-fx]', e); }
   }
   function idle () {
     const raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
