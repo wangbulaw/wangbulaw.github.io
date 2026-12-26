@@ -3112,35 +3112,39 @@ function initOceanDive () {
 })();
 
 /* ============================================================
-   六·五、点击水波 / 长按蓄力声呐冲击（Canvas 2D 交互叠加层）
-   - 普通点击（按下 → 松开，未拖动）：在落点荡开一圈克制的水波（3 道细环 + 柔光 + 几粒水珠，约 0.5 s 收尾）；
-   - 长按 ≥ HOLD_MS（460 ms）进入蓄力：落点出现核心柔光、外环刻度与进度弧，还有向心聚拢的光点，
-     强度随按住时长线性增长，约 620 ms 蓄满（总按住 ≈ 1.08 s）后到顶不再增长；
-   - 蓄力后松开：触发强水波冲击 + 雷达/声呐扫描——多道扩散环、旋转扫描扇 + 刻度余晖环、
-     冷白/冰青色大范围径向辉光，配合 CSS mix-blend-mode: plus-lighter 真正提亮下方页面内容；
-   - 不拦截原有点击：只做 passive 监听，从不 preventDefault（仅「触摸蓄力中」压住系统右键菜单与划词）；
-     输入框 / 文本域 / 可编辑区不触发；位移超 10px（拖动）、滚轮 / 滚动、右键、pointercancel、
-     窗口失焦、切后台、Esc 都会取消本次手势；
-   - 性能：零外部依赖、零新增网络请求；全局仅 1 个 rAF，空闲立即停并把画布 display:none；
-     DPR 上限 2；粒子总量 ≤ 140、环 ≤ 36；标签页隐藏暂停；prefers-reduced-motion 下完全不启用；
-   - 调试：window.__rippleFx 暴露只读统计（供自动化验证用，不参与业务逻辑）。
+   六·五、水面涟漪（Canvas 2D 交互叠加层 · 零依赖）
+   - 普通点击（按下 → 松开，未拖动）：以落点为中心向四周 360° 荡漾的水波纹——2 组波包共 5 道波峰；
+     同一波包内各道波峰共享一组缓慢变化的起伏轮廓（像真实波前一样前后平行），波峰间距随扩散逐渐变宽；
+     每道波峰由「内侧柔和波谷暗纹 + 宽柔光 + 冰青亮带 + 不均匀高光弧（亮斑沿圆周分布并缓慢漂移）」叠成，
+     整体逐渐变淡、变宽，约 0.9 s 收尾，冷白 / 浅冰青，干净克制；
+   - 长按：按住期间完全安静（没有任何蓄力 / 刻度 / 进度 / 光效，连 rAF 都不启动）；按住 ≥ 460 ms 再松开，
+     触发更强的一轮水波——更大范围、4 组波包 / 回波共 9 道波峰，扩散前沿带全向柔光，中心一团冷白柔光
+     随波纹向外荡开、把周围页面轻微照亮（全向、无方向性光束 / 扇形、无闪白），约 1.7 s 收尾；
+     强度随长按时长从 0.5 增长到 1（按住 460 ms → 1110 ms 蓄满）；
+   - 不拦截原有点击：全部 passive 监听、从不 preventDefault（仅触摸按住时压住系统右键菜单，按住超过阈值后压住划词）；
+     输入框 / 文本域 / 可编辑区不触发；位移超 10px（拖动）、滚轮 / 滚动、右键 / 中键、pointercancel、
+     窗口失焦、切后台、Esc 都会取消本次手势且不触发涟漪；
+   - 性能：零外部依赖、零新增网络请求；单个 Canvas 2D 上下文（不建 WebGL）；全局仅 1 个 rAF，
+     空闲立即清空画布并 display:none；DPR 上限 2；波包 ≤ 12、柔光 ≤ 8（超出丢最旧）；标签页隐藏即清理并停 rAF；
+     prefers-reduced-motion 下完全不启用；画布 pointer-events:none、aria-hidden，不改变布局与滚动；
+   - 调试：window.__waterRipple 暴露只读统计（测试钩子，不参与业务逻辑）。
    ============================================================ */
-function initRippleRadar () {
-  if (window.__rippleFx && window.__rippleFx.version) return;   /* 防重复初始化 */
+function initWaterRipple () {
+  if (window.__waterRipple && window.__waterRipple.version) return;   /* 防重复初始化 */
   const doc = document;
   const TAU = Math.PI * 2;
-  const HOLD_MS = 460;          /* 长按进入蓄力的阈值（ms） */
-  const CHARGE_MS = 620;        /* 蓄力从 0 涨满的时长（ms） */
-  const MOVE_TOL = 10;          /* 位移超过该像素即视为拖动 → 取消 */
+  const HOLD_MS = 460;            /* 长按阈值：按住满 460 ms 再松开 → 强水波 */
+  const RAMP_MS = 650;            /* 强水波强度从 0.5 涨到 1 所需的额外按住时长 */
+  const MOVE_TOL = 10;            /* 位移超过该像素即视为拖动 → 取消 */
   const DPR_CAP = 2;
-  const MAX_PARTICLES = 140;
-  const MAX_RINGS = 36;
+  const MAX_PACKETS = 12;         /* 同时存在的波包上限（每组 2–3 道波峰） */
+  const MAX_GLOWS = 8;            /* 同时存在的柔光上限 */
 
-  /* 冷白 / 冰青色板（只用于叠加提亮，保持克制、不刺眼） */
-  const RGB_CORE = '238,251,255';
-  const RGB_ICE  = '198,242,255';
-  const RGB_CYAN = '148,226,255';
-  const RGB_DEEP = '96,196,246';
+  /* 冷白 / 浅冰青（波峰高光）与深墨蓝（波谷暗纹，形成明暗折射感） */
+  const C_CORE = '236,250,255';
+  const C_ICE  = '200,238,253';
+  const C_CYAN = '158,222,247';
+  const C_TROUGH = '20,56,80';
 
   const mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function reduced () { return !!(mq && mq.matches); }
@@ -3151,26 +3155,33 @@ function initRippleRadar () {
   doc.body.appendChild(canvas);
   const ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) { canvas.remove(); return; }
+  const HAS_CONIC = typeof ctx.createConicGradient === 'function';
 
   let W = 0, H = 0, DPR = 1;
   let raf = 0;
-  let gesture = null;     /* 当前跟踪的唯一手势 */
-  let holdTimer = 0;
+  let gesture = null;      /* 当前跟踪的唯一手势 { id, pointerType, x0, y0, t0 } */
 
-  const rings = [];       /* 扩散环 { x,y,t0,life,delay,r0,r1,w0,w1,alpha,rgb,ease } */
-  const particles = [];   /* 飞散水珠 / 火花 { x0,y0,vx,vy,t0,life,size,alpha,rgb,drag,streak } */
-  const flashes = [];     /* 径向辉光 { x,y,t0,life,r0,r1,peak,rgb,attack,pow } */
-  const sweeps = [];      /* 雷达扫描扇 { x,y,t0,life,R,k } */
-  const ticks = [];       /* 刻度余晖环 { x,y,t0,life,R,k } */
+  /* 波包：{ x, y, t0, life, R0, R1, halo, haloW, w0, w1, wob, crests:[crest...] }
+     wob（波包共享的轮廓起伏与高光分布）：{ a0,f0,p0, a1,f1,p1, a2,f2,p2, drift, la,lb,lc, ldrift }
+     crest：{ amp, wMul, rgb, rgbLit, tr } */
+  const packets = [];
+  /* 柔光（仅强水波）：{ x, y, t0, life, r0, r1, peak, rgb, attack, pow } */
+  const glows = [];
 
-  const stats = { clicks: 0, shocks: 0, cancelled: 0, holds: 0, maxCharge: 0, frames: 0, rafStarted: 0, lastShockK: 0 };
+  const stats = { clicks: 0, strongs: 0, holds: 0, cancelled: 0, maxStrength: 0, lastStrength: 0, lastHoldMs: 0, frames: 0, rafStarted: 0, lastFireX: -1, lastFireY: -1, lastFireKind: '' };
+
+  /* 每帧复用的顶点缓冲（CSS 像素） */
+  const BUF = 128;
+  const bx = new Float32Array(BUF);
+  const by = new Float32Array(BUF);
 
   function now () { return (window.performance && performance.now) ? performance.now() : Date.now(); }
   function clamp01 (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function easeOutQuart (p) { p = 1 - p; return 1 - p * p * p * p; }
   function easeOutCubic (p) { p = 1 - p; return 1 - p * p * p; }
-  function easeOutQuad (p) { p = 1 - p; return 1 - p * p; }
-  function rgba (rgb, a) { return 'rgba(' + rgb + ',' + (a < 0 ? 0 : a).toFixed(3) + ')'; }
+  function rgba (rgb, a) { return 'rgba(' + rgb + ',' + (a < 0 ? 0 : a > 1 ? 1 : a).toFixed(3) + ')'; }
   function rand (a, b) { return a + Math.random() * (b - a); }
+  function sgn () { return Math.random() < 0.5 ? -1 : 1; }
 
   function fit () {
     DPR = Math.min(DPR_CAP, Math.max(1, window.devicePixelRatio || 1));
@@ -3179,13 +3190,12 @@ function initRippleRadar () {
     const cw = Math.round(W * DPR), ch = Math.round(H * DPR);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = 'source-over';
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
   }
 
-  function alive () {
-    return !!((gesture && gesture.phase === 'charge') || rings.length || particles.length || flashes.length || sweeps.length || ticks.length);
-  }
+  function alive () { return !!(packets.length || glows.length); }
   function wake () {
     if (!raf) { raf = window.requestAnimationFrame(tick); stats.rafStarted++; }
     if (canvas.style.display !== 'block') canvas.style.display = 'block';
@@ -3196,272 +3206,234 @@ function initRippleRadar () {
     if (canvas.style.display !== 'none') canvas.style.display = 'none';
   }
 
-  function bounded (arr, max) { if (arr.length > max) arr.splice(0, arr.length - max); }
+  /* ---------- 构建水波 ---------- */
+  /* 波包轮廓：低频缓慢起伏（f=1）+ 中频起伏（f=2..4）+ 细碎起伏（f=5..7），随时间缓慢漂移；
+     高光弧 = 3 组谐波叠加，沿圆周形成宽窄不一的亮斑（像光在水面折出的反光），同样缓慢漂移 */
+  function makeWob () {
+    return {
+      a0: rand(0.007, 0.014), f0: 1, p0: rand(0, TAU),
+      a1: rand(0.013, 0.026), f1: Math.round(rand(2, 3.999)), p1: rand(0, TAU),
+      a2: rand(0.003, 0.007), f2: Math.round(rand(4, 6.999)), p2: rand(0, TAU),
+      drift: rand(0.25, 0.6) * sgn(),
+      la: rand(0, TAU), lb: rand(0, TAU), lc: rand(0, TAU), ldrift: rand(0.16, 0.38) * sgn()
+    };
+  }
+  function makeCrest (amp, wMul, rgb, rgbLit, tr) { return { amp: amp, wMul: wMul, rgb: rgb, rgbLit: rgbLit, tr: tr }; }
+  function pushPacket (p) {
+    packets.push(p);
+    if (packets.length > MAX_PACKETS) packets.splice(0, packets.length - MAX_PACKETS);
+  }
+  function boundedGlows () { if (glows.length > MAX_GLOWS) glows.splice(0, glows.length - MAX_GLOWS); }
 
-  /* ---------- 触发：普通点击水波 ---------- */
+  /* 普通点击：2 组波包共 5 道波峰，约 0.9 s */
   function fireClick (x, y) {
+    if (!W || !H) fit();
     const t0 = now();
     stats.clicks++;
-    flashes.push({ x: x, y: y, t0: t0, life: 0.34, r0: 8, r1: 76, peak: 0.15, rgb: RGB_CYAN, attack: 0.016, pow: 1.8 });
-    rings.push({ x: x, y: y, t0: t0, life: 0.30, delay: 0, r0: 3, r1: 22, w0: 1.8, w1: 0.5, alpha: 0.50, rgb: RGB_CORE, ease: 2.4 });
-    rings.push({ x: x, y: y, t0: t0, life: 0.46, delay: 0, r0: 5, r1: 44, w0: 1.5, w1: 0.4, alpha: 0.50, rgb: RGB_ICE, ease: 2.2 });
-    rings.push({ x: x, y: y, t0: t0, life: 0.50, delay: 0.065, r0: 4, r1: 66, w0: 1.0, w1: 0.3, alpha: 0.26, rgb: RGB_CYAN, ease: 2.0 });
-    const n = 7;
-    for (let i = 0; i < n; i++) {
-      if (particles.length >= MAX_PARTICLES) break;
-      const ang = (i / n) * TAU + rand(-0.25, 0.25);
-      const sp = rand(28, 74);
-      particles.push({ x0: x + Math.cos(ang) * 4, y0: y + Math.sin(ang) * 4, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, t0: t0 + rand(0, 0.03), life: rand(0.28, 0.42), size: rand(0.8, 1.6), alpha: 0.42, rgb: RGB_ICE, drag: 5.2, streak: 0 });
-    }
-    bounded(flashes, 12); bounded(rings, MAX_RINGS); bounded(particles, MAX_PARTICLES);
+    stats.lastFireX = Math.round(x); stats.lastFireY = Math.round(y); stats.lastFireKind = 'click';
+    const R = Math.max(96, Math.min(160, Math.min(W, H) * 0.17));
+    pushPacket({ x: x, y: y, t0: t0, life: 0.92, R0: 2, R1: R, halo: 0, haloW: 0, w0: 1.4, w1: 3.2, wob: makeWob(), crests: [
+      makeCrest(0.74, 1.00, C_CORE, C_CORE, 0.105),
+      makeCrest(0.42, 0.76, C_ICE,  C_CORE, 0.070),
+      makeCrest(0.26, 0.58, C_CYAN, C_ICE,  0.045)
+    ] });
+    pushPacket({ x: x, y: y, t0: t0 + 0.16, life: 0.72, R0: 2, R1: R * 0.66, halo: 0, haloW: 0, w0: 1.2, w1: 2.6, wob: makeWob(), crests: [
+      makeCrest(0.40, 1.00, C_ICE,  C_CORE, 0.065),
+      makeCrest(0.24, 0.70, C_CYAN, C_ICE,  0.040)
+    ] });
     wake();
   }
 
-  /* ---------- 触发：长按蓄力松开后的强水波 + 雷达声呐冲击（k: 0.55 → 1） ---------- */
-  function fireShock (x, y, k) {
+  /* 强水波（长按松开）：4 组波包 / 回波共 9 道波峰 + 全向柔光，约 1.7 s；k ∈ [0.5, 1] */
+  function fireStrong (x, y, k) {
+    if (!W || !H) fit();
     const t0 = now();
     k = Math.max(0.5, Math.min(1, k || 1));
-    stats.shocks++; stats.lastShockK = Math.round(k * 100) / 100;
-    const base = Math.min(Math.max(W, H) * 0.52, 760);
-    const R = Math.max(280, base * (0.72 + 0.28 * k));
-    /* 1) 照亮环境的径向辉光（大而柔、缓慢衰减，不刺眼；稍慢的二次余晖让照亮感更持续） */
-    flashes.push({ x: x, y: y, t0: t0, life: 1.05, r0: 26, r1: R * 1.12, peak: 0.38 * k, rgb: RGB_CYAN, attack: 0.06, pow: 1.7 });
-    flashes.push({ x: x, y: y, t0: t0, life: 1.5, r0: R * 0.35, r1: R * 1.25, peak: 0.13 * k, rgb: RGB_DEEP, attack: 0.16, pow: 1.4 });
-    /* 2) 击水前沿：一圈很快的粗环，利落不拖泥带水 */
-    rings.push({ x: x, y: y, t0: t0, life: 0.46, delay: 0, r0: 10, r1: R * 0.52, w0: 3.0, w1: 0.8, alpha: 0.62 * k, rgb: RGB_CORE, ease: 2.6 });
-    /* 3) 多道扩散环（水面被砸出一圈圈波纹） */
-    rings.push({ x: x, y: y, t0: t0, life: 0.95, delay: 0.04, r0: 8, r1: R * 0.72, w0: 2.0, w1: 0.5, alpha: 0.40 * k, rgb: RGB_ICE, ease: 2.0 });
-    rings.push({ x: x, y: y, t0: t0, life: 1.15, delay: 0.16, r0: 8, r1: R * 0.92, w0: 1.6, w1: 0.4, alpha: 0.28 * k, rgb: RGB_CYAN, ease: 1.8 });
-    rings.push({ x: x, y: y, t0: t0, life: 1.35, delay: 0.30, r0: 8, r1: R * 1.10, w0: 1.2, w1: 0.3, alpha: 0.18 * k, rgb: RGB_DEEP, ease: 1.7 });
-    /* 4) 雷达扫描扇 + 刻度余晖环 */
-    sweeps.push({ x: x, y: y, t0: t0, life: 1.3, R: R * 0.92, k: k });
-    ticks.push({ x: x, y: y, t0: t0, life: 1.38, R: R * 0.60, k: k });
-    /* 5) 中心爆闪 + 向外飞散的粒子 */
-    flashes.push({ x: x, y: y, t0: t0, life: 0.34, r0: 4, r1: 46 * (0.7 + 0.3 * k), peak: 0.5 * k, rgb: RGB_CORE, attack: 0.014, pow: 2.2 });
-    const n = Math.round(16 + 24 * k);
-    for (let i = 0; i < n; i++) {
-      if (particles.length >= MAX_PARTICLES) break;
-      const ang = rand(0, TAU);
-      const sp = rand(0.30, 1.05) * R * 1.5;
-      particles.push({ x0: x, y0: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, t0: t0 + rand(0, 0.05), life: rand(0.55, 1.1), size: rand(1.0, 2.3), alpha: 0.62, rgb: i % 3 === 0 ? RGB_CORE : (i % 3 === 1 ? RGB_ICE : RGB_CYAN), drag: 3.4, streak: 1 });
-    }
-    bounded(rings, MAX_RINGS); bounded(flashes, 12); bounded(sweeps, 3); bounded(ticks, 3); bounded(particles, MAX_PARTICLES);
+    stats.strongs++; stats.lastStrength = Math.round(k * 100) / 100;
+    stats.lastFireX = Math.round(x); stats.lastFireY = Math.round(y); stats.lastFireKind = 'strong';
+    const base = Math.min(Math.min(W, H) * 0.58, 560);
+    const R = Math.max(240, base * (0.74 + 0.26 * k));
+    const A = 0.80 + 0.45 * k;        /* 波峰亮度系数：k=0.5 → 1.025，k=1 → 1.25 */
+    const T = 0.85 + 0.35 * k;        /* 波峰宽度系数 */
+    /* 全向柔光：大而柔、缓慢衰减（把周围页面轻微照亮），中心一团短促柔光；无方向性、无闪白 */
+    glows.push({ x: x, y: y, t0: t0, life: 1.45, r0: 10, r1: R * 1.18, peak: 0.22 * k, rgb: C_CYAN, attack: 0.16, pow: 1.7 });
+    glows.push({ x: x, y: y, t0: t0, life: 0.90, r0: 4, r1: 96 + 60 * k, peak: 0.22 * k, rgb: C_CORE, attack: 0.06, pow: 2.0 });
+    /* 主波包（前沿带全向柔光带） */
+    pushPacket({ x: x, y: y, t0: t0, life: 1.55, R0: 3, R1: R, halo: 0.13 * k, haloW: 0.16, w0: 1.6, w1: 4.0 * T, wob: makeWob(), crests: [
+      makeCrest(0.78 * A, 1.00, C_CORE, C_CORE, 0.14 * k),
+      makeCrest(0.48 * A, 0.80, C_ICE,  C_CORE, 0.10 * k),
+      makeCrest(0.30 * A, 0.62, C_CYAN, C_ICE,  0.07 * k)
+    ] });
+    /* 第一轮回波 */
+    pushPacket({ x: x, y: y, t0: t0 + 0.22, life: 1.35, R0: 3, R1: R * 0.82, halo: 0.085 * k, haloW: 0.14, w0: 1.5, w1: 3.7 * T, wob: makeWob(), crests: [
+      makeCrest(0.58 * A, 1.00, C_ICE,  C_CORE, 0.115 * k),
+      makeCrest(0.38 * A, 0.74, C_CYAN, C_ICE,  0.08 * k)
+    ] });
+    /* 第二轮回波 */
+    pushPacket({ x: x, y: y, t0: t0 + 0.46, life: 1.18, R0: 3, R1: R * 0.64, halo: 0.06 * k, haloW: 0.12, w0: 1.4, w1: 3.4 * T, wob: makeWob(), crests: [
+      makeCrest(0.46 * A, 1.00, C_ICE,  C_CORE, 0.095 * k),
+      makeCrest(0.30 * A, 0.72, C_CYAN, C_ICE,  0.065 * k)
+    ] });
+    /* 远处回波（最淡） */
+    pushPacket({ x: x, y: y, t0: t0 + 0.72, life: 0.96, R0: 3, R1: R * 0.46, halo: 0.045 * k, haloW: 0.11, w0: 1.3, w1: 3.1 * T, wob: makeWob(), crests: [
+      makeCrest(0.36 * A, 1.00, C_ICE,  C_CORE, 0.075 * k),
+      makeCrest(0.23 * A, 0.70, C_CYAN, C_ICE,  0.05 * k)
+    ] });
+    boundedGlows();
     wake();
   }
 
-  /* ---------- 逐类绘制（返回 true 表示本帧后继续保留） ---------- */
-  function drawFlash (f, t) {
+  /* ---------- 绘制 ---------- */
+  /* 把一道波峰的闭合轮廓写入 bx/by（返回采样点数）；r 为该波峰当前基准半径，idx 为波包内序号，off 为径向偏移 */
+  function buildPath (cx, cy, r, idx, wob, age, off) {
+    const drift = age * wob.drift;
+    const grow = 0.5 + 0.5 * Math.min(1, age * 1.5);
+    const a0 = wob.a0 * grow, a1 = wob.a1 * grow, a2 = wob.a2 * grow;
+    const q = idx * 0.085;
+    const p0 = wob.p0 + drift * 0.6 + q, p1 = wob.p1 + drift + q, p2 = wob.p2 - drift * 0.6 + q * 1.6;
+    const f1 = wob.f1, f2 = wob.f2;
+    const n = r < 60 ? 48 : r < 150 ? 72 : 96;
+    for (let i = 0; i < n; i++) {
+      const th = i * TAU / n;
+      const rr = r * (1 + a0 * Math.sin(th + p0) + a1 * Math.sin(f1 * th + p1) + a2 * Math.sin(f2 * th + p2)) + off;
+      bx[i] = cx + Math.cos(th) * rr;
+      by[i] = cy + Math.sin(th) * rr;
+    }
+    return n;
+  }
+  function traceBuf (n) {
+    ctx.beginPath();
+    ctx.moveTo(bx[0], by[0]);
+    for (let i = 1; i < n; i++) ctx.lineTo(bx[i], by[i]);
+    ctx.closePath();
+  }
+
+  /* 沿圆周高光弧的圆锥渐变：亮斑位置缓慢漂移，形成水面折光的明暗不均（波包内各道波峰共用同一组亮斑方向） */
+  function lobeGrad (cx, cy, wob, age, peakA) {
+    if (!HAS_CONIC) return null;
+    const N = 36;
+    const rot = age * wob.ldrift;
+    const g = ctx.createConicGradient(0, cx, cy);
+    for (let j = 0; j <= N; j++) {
+      const th = (j % N) * TAU / N;
+      const l = clamp01(0.45 + 0.5 * (0.46 * Math.sin(2 * th + wob.la + rot) + 0.30 * Math.sin(3 * th + wob.lb - rot * 0.6) + 0.16 * Math.sin(th + wob.lc + rot * 0.35)));
+      g.addColorStop(j / N, rgba(C_CORE, peakA * (0.02 + 0.98 * Math.pow(l, 2.2))));
+    }
+    return g;
+  }
+
+  /* 单道波峰：波谷暗纹 → 宽柔光 → 冰青亮带 → 高光弧（宽晕 + 细芯两层） */
+  function drawCrest (pkt, c, i, r, ee, age, env) {
+    if (r < 0.6) return;
+    /* 波峰随扩散逐渐变宽：除基础线宽外再乘一个随半径增长的系数（大半径的波更像被拉宽的浪脊） */
+    const wg = Math.max(0.62, Math.min(1.7, 0.62 + 0.0019 * r));
+    const w = (pkt.w0 + (pkt.w1 - pkt.w0) * ee) * c.wMul * wg;
+    const amp = c.amp * env;
+    const wob = pkt.wob;
+
+    /* 1) 波谷暗纹：紧贴波峰内侧的柔和深墨蓝带（在亮处 / 浅色卡片上也能读出折射明暗） */
+    if (c.tr > 0.001 && r > 5) {
+      const n0 = buildPath(pkt.x, pkt.y, r, i, wob, age, -(w * 1.15 + 1.8 + 0.004 * r));
+      traceBuf(n0);
+      ctx.strokeStyle = rgba(C_TROUGH, c.tr * env);
+      ctx.lineWidth = w * 2.3 + 3.0;
+      ctx.stroke();
+    }
+
+    /* 2) 波峰轮廓 */
+    const n = buildPath(pkt.x, pkt.y, r, i, wob, age, 0);
+    traceBuf(n);
+    /* 2a) 宽而淡的柔光，让波峰有水面「湿润」的过渡而不是硬线 */
+    ctx.strokeStyle = rgba(c.rgb, amp * 0.085);
+    ctx.lineWidth = w * 3.8 + 2.4;
+    ctx.stroke();
+    /* 2b) 冰青亮带（整圈都在，亮度低） */
+    ctx.strokeStyle = rgba(c.rgb, amp * 0.18);
+    ctx.lineWidth = w * 1.05;
+    ctx.stroke();
+    /* 2c) 高光弧：圆锥渐变亮斑（宽晕 + 细芯），只有部分弧段变亮，其余弧段只留淡淡亮带 */
+    const gBloom = lobeGrad(pkt.x, pkt.y, wob, age, Math.min(0.82, amp * 0.66));
+    const gCore = lobeGrad(pkt.x, pkt.y, wob, age, Math.min(0.97, amp * 1.05));
+    if (gBloom && gCore) {
+      ctx.strokeStyle = gBloom;
+      ctx.lineWidth = w * 2.2;
+      ctx.stroke();
+      ctx.strokeStyle = gCore;
+      ctx.lineWidth = Math.max(1.05, w * 0.42);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = rgba(c.rgbLit, Math.min(0.92, amp * 0.60));
+      ctx.lineWidth = Math.max(1.05, w * 0.5);
+      ctx.stroke();
+    }
+  }
+
+  /* 强水波前沿的全向柔光带（跟着主波峰向外荡开） */
+  function drawHalo (pkt, R, env) {
+    if (!pkt.halo) return;
+    if (R < 4) return;
+    const bw = 16 + R * pkt.haloW;
+    const a = pkt.halo * env;
+    const g = ctx.createRadialGradient(pkt.x, pkt.y, Math.max(0, R - bw), pkt.x, pkt.y, R + bw);
+    g.addColorStop(0, rgba(C_CYAN, 0));
+    g.addColorStop(0.40, rgba(C_ICE, a * 0.55));
+    g.addColorStop(0.55, rgba(C_CORE, a));
+    g.addColorStop(0.76, rgba(C_ICE, a * 0.42));
+    g.addColorStop(1, rgba(C_CYAN, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(pkt.x, pkt.y, R + bw, 0, TAU); ctx.fill();
+  }
+
+  /* 全向柔光（仅强水波） */
+  function drawGlow (f, t) {
     const age = (t - f.t0) / 1000;
     if (age < 0) return true;
     const u = age / f.life;
     if (u >= 1) return false;
     const a = Math.min(1, age / f.attack) * Math.pow(1 - u, f.pow) * f.peak;
     if (a <= 0.0015) return true;
-    const r = f.r0 + (f.r1 - f.r0) * easeOutCubic(u);
+    const r = f.r0 + (f.r1 - f.r0) * easeOutQuart(Math.min(1, u * 1.15));
     const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
-    g.addColorStop(0, rgba(RGB_CORE, a));
-    g.addColorStop(0.38, rgba(f.rgb, a * 0.58));
+    g.addColorStop(0, rgba(C_CORE, a * 0.85));
+    g.addColorStop(0.35, rgba(f.rgb, a * 0.62));
+    g.addColorStop(0.70, rgba(f.rgb, a * 0.22));
     g.addColorStop(1, rgba(f.rgb, 0));
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill();
     return true;
   }
 
-  function drawRing (r, t) {
-    const age = (t - r.t0) / 1000 - r.delay;
+  /* 一个波包：前沿半径由缓出曲线推进，内层波峰按「随扩散变宽的间距」排在后面，整体同进同退 */
+  function drawPacket (pkt, t) {
+    const age = (t - pkt.t0) / 1000;
     if (age < 0) return true;
-    const u = age / r.life;
+    const u = age / pkt.life;
     if (u >= 1) return false;
-    const e = 1 - Math.pow(1 - u, r.ease);
-    const rad = r.r0 + (r.r1 - r.r0) * e;
-    const a = r.alpha * Math.pow(1 - u, 1.5);
-    if (a <= 0.002) return true;
-    ctx.strokeStyle = rgba(r.rgb, a);
-    ctx.lineWidth = r.w1 + (r.w0 - r.w1) * Math.pow(1 - u, 1.3);
-    ctx.beginPath(); ctx.arc(r.x, r.y, Math.max(0.5, rad), 0, TAU); ctx.stroke();
-    return true;
-  }
-
-  function drawParticle (p, t) {
-    const age = (t - p.t0) / 1000;
-    if (age < 0) return true;
-    const u = age / p.life;
-    if (u >= 1) return false;
-    const decay = Math.exp(-p.drag * age);
-    const k1 = (1 - decay) / p.drag;
-    const x = p.x0 + p.vx * k1, y = p.y0 + p.vy * k1;
-    const a = p.alpha * Math.pow(1 - u, 1.7);
-    if (a <= 0.002) return true;
-    if (p.streak) {
-      ctx.strokeStyle = rgba(p.rgb, a);
-      ctx.lineWidth = p.size;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + p.vx * decay * 0.034, y + p.vy * decay * 0.034); ctx.stroke();
-    } else {
-      ctx.fillStyle = rgba(p.rgb, a);
-      ctx.beginPath(); ctx.arc(x, y, p.size, 0, TAU); ctx.fill();
+    const ee = easeOutCubic(u);
+    const R = pkt.R0 + (pkt.R1 - pkt.R0) * ee;
+    const env = Math.min(1, age / 0.055) * Math.pow(1 - u, 1.32);
+    if (env <= 0.004) return true;
+    if (pkt.halo) drawHalo(pkt, R, env);
+    const gap = 3.5 + 0.075 * R;
+    for (let i = 0; i < pkt.crests.length; i++) {
+      drawCrest(pkt, pkt.crests[i], i, R - i * gap, ee, age, env);
     }
     return true;
-  }
-
-  /* 雷达扫描扇：绕中心顺时针扫过一圈多，带拖尾余辉 + 前沿亮线 + 末端亮点 */
-  function drawSweep (e, t) {
-    const age = (t - e.t0) / 1000;
-    if (age < 0) return true;
-    if (age >= e.life) return false;
-    const env = Math.min(1, age / 0.05) * Math.pow(1 - age / e.life, 1.35);
-    if (env <= 0.002) return true;
-    const k = e.k;
-    const rr = e.R * (0.80 + 0.20 * easeOutCubic(Math.min(1, age / 0.30)));
-    const ang = -Math.PI / 2 + age * 5.1;   /* 1.3 s 约扫 1.05 圈 */
-    const span = 1.15;                       /* 拖尾角宽（约 66°） */
-    const N = 30;
-    for (let i = 0; i < N; i++) {
-      const a = ang - (i / N) * span;
-      const w = Math.pow(1 - i / N, 2.0);
-      const la = env * k * 0.07 * w;
-      if (la < 0.004) continue;
-      ctx.strokeStyle = rgba(i < 3 ? RGB_CORE : RGB_ICE, la);
-      ctx.lineWidth = Math.max(1, rr * 0.058);
-      ctx.beginPath();
-      ctx.moveTo(e.x + Math.cos(a) * rr * 0.07, e.y + Math.sin(a) * rr * 0.07);
-      ctx.lineTo(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr);
-      ctx.stroke();
-    }
-    /* 前沿亮线 */
-    ctx.strokeStyle = rgba(RGB_CORE, env * k * 0.42);
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(e.x + Math.cos(ang) * 6, e.y + Math.sin(ang) * 6);
-    ctx.lineTo(e.x + Math.cos(ang) * rr, e.y + Math.sin(ang) * rr);
-    ctx.stroke();
-    /* 前沿末端亮点 */
-    const hx = e.x + Math.cos(ang) * rr, hy = e.y + Math.sin(ang) * rr;
-    const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, 16);
-    hg.addColorStop(0, rgba(RGB_CORE, 0.72 * env * k));
-    hg.addColorStop(1, rgba(RGB_CORE, 0));
-    ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.arc(hx, hy, 16, 0, TAU); ctx.fill();
-    return true;
-  }
-
-  /* 刻度余晖环：一圈短刻度，扫描束刚扫过的位置最亮、其后余辉渐暗（雷达屏的余晖感） */
-  function drawTicks (e, t) {
-    const age = (t - e.t0) / 1000;
-    if (age < 0) return true;
-    if (age >= e.life) return false;
-    const env = Math.min(1, age / 0.08) * Math.pow(1 - age / e.life, 1.5);
-    if (env <= 0.002) return true;
-    const k = e.k;
-    const R = e.R * (0.965 + 0.035 * easeOutCubic(Math.min(1, age / 0.35)));
-    const sweepAng = -Math.PI / 2 + age * 5.1;
-    ctx.strokeStyle = rgba(RGB_CYAN, 0.10 * env * k);
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(e.x, e.y, R, 0, TAU); ctx.stroke();
-    const N = 48;
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * TAU - Math.PI / 2;
-      let behind = (sweepAng - a) % TAU;
-      if (behind < 0) behind += TAU;
-      const glow = Math.exp(-behind * 1.15);
-      const major = i % 4 === 0;
-      const len = (major ? 11 : 5.5) * (0.7 + 0.3 * k);
-      const la = env * k * (0.14 + 0.62 * glow) * (major ? 1 : 0.7);
-      if (la < 0.004) continue;
-      const c = Math.cos(a), s = Math.sin(a);
-      ctx.strokeStyle = rgba(major ? RGB_ICE : RGB_CYAN, la);
-      ctx.lineWidth = major ? 1.5 : 1;
-      ctx.beginPath();
-      ctx.moveTo(e.x + c * R, e.y + s * R);
-      ctx.lineTo(e.x + c * (R + len), e.y + s * (R + len));
-      ctx.stroke();
-    }
-    return true;
-  }
-
-  /* 蓄力反馈：核心柔光 + 外环刻度 + 进度弧 + 向心聚拢的光点；强度随按住时长涨到满 */
-  function drawCharge (t) {
-    const g = gesture;
-    const c = g.c;
-    const age = Math.max(0, (t - g.chargeT0) / 1000);
-    const x = g.x, y = g.y;
-    /* 核心柔光 */
-    const gr = 24 + 30 * c;
-    const gg = ctx.createRadialGradient(x, y, 0, x, y, gr);
-    gg.addColorStop(0, rgba(RGB_CORE, 0.14 + 0.20 * c));
-    gg.addColorStop(0.45, rgba(RGB_CYAN, 0.07 + 0.10 * c));
-    gg.addColorStop(1, rgba(RGB_CYAN, 0));
-    ctx.fillStyle = gg;
-    ctx.beginPath(); ctx.arc(x, y, gr, 0, TAU); ctx.fill();
-    /* 核心亮点 */
-    ctx.fillStyle = rgba(RGB_CORE, 0.55 + 0.35 * c);
-    ctx.beginPath(); ctx.arc(x, y, 2.6 + 2.2 * c, 0, TAU); ctx.fill();
-    /* 蓄力外环 + 缓慢转动的刻度 */
-    const R0 = 30 + 8 * c;
-    ctx.strokeStyle = rgba(RGB_ICE, 0.20 + 0.26 * c);
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(x, y, R0, 0, TAU); ctx.stroke();
-    for (let i = 0; i < 12; i++) {
-      const a = i * (TAU / 12) + age * 0.7;
-      const l = i % 3 === 0 ? 6.5 : 3.4;
-      ctx.strokeStyle = rgba(RGB_CYAN, 0.18 + 0.34 * c);
-      ctx.lineWidth = i % 3 === 0 ? 1.4 : 1;
-      ctx.beginPath();
-      ctx.moveTo(x + Math.cos(a) * (R0 + 3), y + Math.sin(a) * (R0 + 3));
-      ctx.lineTo(x + Math.cos(a) * (R0 + 3 + l), y + Math.sin(a) * (R0 + 3 + l));
-      ctx.stroke();
-    }
-    /* 进度弧：从 12 点方向顺时针填满整圈 = 蓄满 */
-    const RA = R0 + 11;
-    const a0 = -Math.PI / 2, a1 = a0 + TAU * c;
-    ctx.strokeStyle = rgba(RGB_CORE, 0.48 + 0.38 * c);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.arc(x, y, RA, a0, a1); ctx.stroke();
-    const hx = x + Math.cos(a1) * RA, hy = y + Math.sin(a1) * RA;
-    const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, 10);
-    hg.addColorStop(0, rgba(RGB_CORE, 0.85));
-    hg.addColorStop(1, rgba(RGB_CORE, 0));
-    ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.arc(hx, hy, 10, 0, TAU); ctx.fill();
-    /* 向心聚拢的光点（循环滑向中心） */
-    for (let i = 0; i < 8; i++) {
-      const ph = ((age * 0.95 + i / 8) % 1);
-      const rr = 8 + (RA + 26 - 8) * Math.pow(1 - ph, 1.35);
-      const a = i * (TAU / 8) + age * 0.9;
-      const la = (0.16 + 0.5 * c) * Math.sin(Math.PI * ph);
-      if (la < 0.01) continue;
-      ctx.fillStyle = rgba(RGB_ICE, la);
-      ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 1.5 + 1.1 * c, 0, TAU); ctx.fill();
-    }
-    /* 蓄满后：外圈缓慢呼吸提示（约 0.65 Hz，低频柔和，不闪烁） */
-    if (c >= 0.999) {
-      const br = 0.5 + 0.5 * Math.sin(age * 4.1);
-      ctx.strokeStyle = rgba(RGB_ICE, 0.10 + 0.10 * br);
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(x, y, RA + 7 + 1.5 * br, 0, TAU); ctx.stroke();
-    }
   }
 
   /* ---------- 全局唯一的 rAF：空闲即停 ---------- */
   function tick (t) {
     raf = 0;
     if (doc.hidden) return;                      /* 后台暂停，回来时由 visibilitychange 按需重启 */
-    if (gesture && gesture.phase === 'charge') {
-      gesture.c = clamp01((t - gesture.t0 - HOLD_MS) / CHARGE_MS);
-      if (gesture.c > stats.maxCharge) stats.maxCharge = gesture.c;
-    }
     ctx.clearRect(0, 0, W, H);
-    for (let i = flashes.length - 1; i >= 0; i--) { if (!drawFlash(flashes[i], t)) flashes.splice(i, 1); }
-    for (let i = rings.length - 1; i >= 0; i--) { if (!drawRing(rings[i], t)) rings.splice(i, 1); }
-    for (let i = sweeps.length - 1; i >= 0; i--) { if (!drawSweep(sweeps[i], t)) sweeps.splice(i, 1); }
-    for (let i = ticks.length - 1; i >= 0; i--) { if (!drawTicks(ticks[i], t)) ticks.splice(i, 1); }
-    for (let i = particles.length - 1; i >= 0; i--) { if (!drawParticle(particles[i], t)) particles.splice(i, 1); }
-    if (gesture && gesture.phase === 'charge') drawCharge(t);
+    for (let i = glows.length - 1; i >= 0; i--) { if (!drawGlow(glows[i], t)) glows.splice(i, 1); }
+    for (let i = packets.length - 1; i >= 0; i--) { if (!drawPacket(packets[i], t)) packets.splice(i, 1); }
     stats.frames++;
     if (alive()) raf = window.requestAnimationFrame(tick);
     else sleep();
   }
 
-  /* ---------- 手势跟踪 ---------- */
+  /* ---------- 手势跟踪：按住期间完全安静，松开才触发 ---------- */
   function isEditable (t) {
     if (!t || t.nodeType !== 1) return false;
     const tag = t.tagName;
@@ -3470,51 +3442,41 @@ function initRippleRadar () {
     return !!(t.closest && t.closest('[contenteditable="true"],[contenteditable=""]'));
   }
 
-  function cancelGesture (why) {
+  function cancelGesture () {
     if (!gesture) return;
-    if (gesture.phase === 'charge') stats.cancelled++;
-    clearTimeout(holdTimer); holdTimer = 0;
+    stats.cancelled++;
     gesture = null;
-    if (!alive()) sleep();
   }
 
   function onDown (e) {
     if (reduced()) return;
     if (typeof e.button === 'number' && e.button !== 0) return;   /* 只认左键 / 触摸 / 笔尖；右键、中键、侧键不介入 */
     if (isEditable(e.target)) return;                             /* 输入框 / 文本域 / 可编辑区不触发 */
-    if (gesture) { cancelGesture('multi'); return; }              /* 已有一指在手，再来一指：取消旧手势，不接管 */
+    if (gesture) { cancelGesture(); return; }                     /* 已有一指在手，再来一指：取消旧手势，不接管 */
     fit();
-    gesture = { id: e.pointerId, pointerType: e.pointerType || 'mouse', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: now(), phase: 'pending', chargeT0: 0, c: 0 };
-    clearTimeout(holdTimer);
-    holdTimer = setTimeout(function () {
-      holdTimer = 0;
-      if (!gesture || gesture.phase !== 'pending' || doc.hidden || reduced()) return;
-      gesture.phase = 'charge';
-      gesture.chargeT0 = now();
-      gesture.c = 0;
-      stats.holds++;
-      wake();
-    }, HOLD_MS);
+    gesture = { id: e.pointerId, pointerType: e.pointerType || 'mouse', x0: e.clientX, y0: e.clientY, t0: now() };
   }
 
   function onMove (e) {
     if (!gesture || e.pointerId !== gesture.id) return;
-    gesture.x = e.clientX; gesture.y = e.clientY;
     const dx = e.clientX - gesture.x0, dy = e.clientY - gesture.y0;
-    if (dx * dx + dy * dy > MOVE_TOL * MOVE_TOL) cancelGesture('move');   /* 拖动 / 滚动 / 划词 → 取消 */
+    if (dx * dx + dy * dy > MOVE_TOL * MOVE_TOL) cancelGesture();  /* 拖动 / 滚动 / 划词 → 取消 */
   }
 
   function onUp (e) {
     if (!gesture || e.pointerId !== gesture.id) return;
     const g = gesture;
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
-    if (dx * dx + dy * dy > MOVE_TOL * MOVE_TOL) { cancelGesture('move'); return; }
-    clearTimeout(holdTimer); holdTimer = 0;
+    if (dx * dx + dy * dy > MOVE_TOL * MOVE_TOL) { cancelGesture(); return; }
     gesture = null;
-    if (reduced()) { if (!alive()) sleep(); return; }
-    if (g.phase === 'charge') {
-      const c = clamp01((now() - g.t0 - HOLD_MS) / CHARGE_MS);
-      fireShock(e.clientX, e.clientY, 0.55 + 0.45 * c);
+    if (reduced()) return;
+    const held = now() - g.t0;
+    stats.lastHoldMs = Math.round(held);
+    if (held >= HOLD_MS) {
+      stats.holds++;
+      const k = 0.5 + 0.5 * clamp01((held - HOLD_MS) / RAMP_MS);
+      if (k > stats.maxStrength) stats.maxStrength = Math.round(k * 1000) / 1000;
+      fireStrong(e.clientX, e.clientY, k);
     } else {
       fireClick(e.clientX, e.clientY);
     }
@@ -3523,18 +3485,13 @@ function initRippleRadar () {
   function onCancel (e) {
     if (!gesture) return;
     if (e && e.pointerId !== undefined && e.pointerId !== gesture.id) return;
-    cancelGesture('cancel');
-  }
-
-  function onContextMenu (e) {
-    /* 仅「触摸长按蓄力中」压住系统右键菜单，保证蓄力不被打断；桌面右键菜单不受影响 */
-    if (gesture && gesture.phase === 'charge' && gesture.pointerType === 'touch') e.preventDefault();
+    cancelGesture();
   }
 
   function onVis () {
     if (doc.hidden) {                                            /* 标签页隐藏：取消手势、清空效果并停 rAF */
-      cancelGesture('hidden');
-      rings.length = 0; particles.length = 0; flashes.length = 0; sweeps.length = 0; ticks.length = 0;
+      cancelGesture();
+      packets.length = 0; glows.length = 0;
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       sleep();
     } else if (alive()) wake();
@@ -3544,34 +3501,43 @@ function initRippleRadar () {
   window.addEventListener('pointermove', onMove, { capture: true, passive: true });
   window.addEventListener('pointerup', onUp, { capture: true, passive: true });
   window.addEventListener('pointercancel', onCancel, { capture: true, passive: true });
-  window.addEventListener('pointerout', function (e) { if (e.pointerType === 'mouse' && !e.relatedTarget) cancelGesture('left'); }, { capture: true, passive: true });
-  window.addEventListener('blur', function () { cancelGesture('blur'); });
-  window.addEventListener('wheel', function () { cancelGesture('wheel'); }, { passive: true });
-  window.addEventListener('scroll', function () { cancelGesture('scroll'); }, { passive: true });
-  document.addEventListener('contextmenu', onContextMenu);
-  document.addEventListener('selectstart', function (e) { if (gesture && gesture.phase === 'charge') e.preventDefault(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cancelGesture('esc'); });
+  window.addEventListener('pointerout', function (e) { if (e.pointerType === 'mouse' && !e.relatedTarget) cancelGesture(); }, { capture: true, passive: true });
+  window.addEventListener('blur', function () { cancelGesture(); });
+  window.addEventListener('wheel', function () { cancelGesture(); }, { passive: true });
+  window.addEventListener('scroll', function () { cancelGesture(); }, { passive: true });
+  document.addEventListener('contextmenu', function (e) {
+    /* 仅「触摸按住」时压住系统右键菜单，保证长按不被打断；桌面右键菜单不受影响 */
+    if (gesture && gesture.pointerType === 'touch') e.preventDefault();
+  });
+  document.addEventListener('selectstart', function (e) {
+    /* 按住超过长按阈值后不再开始划词（普通拖选文字不受影响） */
+    if (gesture && (now() - gesture.t0) >= HOLD_MS) e.preventDefault();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cancelGesture(); });
   document.addEventListener('visibilitychange', onVis);
   window.addEventListener('resize', function () { if (canvas.style.display === 'block') fit(); }, { passive: true });
   window.addEventListener('orientationchange', function () { if (canvas.style.display === 'block') setTimeout(fit, 180); }, { passive: true });
 
   /* 只读统计 + 测试触发入口（不参与业务逻辑） */
-  window.__rippleFx = {
-    version: 1,
+  window.__waterRipple = {
+    version: 2,
     holdMs: HOLD_MS,
-    chargeMs: CHARGE_MS,
+    rampMs: RAMP_MS,
     stats: function () {
+      let crests = 0;
+      for (let i = 0; i < packets.length; i++) crests += packets[i].crests.length;
       return {
-        clicks: stats.clicks, shocks: stats.shocks, cancelled: stats.cancelled, holds: stats.holds,
-        maxCharge: Math.round(stats.maxCharge * 1000) / 1000, frames: stats.frames,
-        raf: raf !== 0, rafStarted: stats.rafStarted, active: alive(),
+        clicks: stats.clicks, strongs: stats.strongs, holds: stats.holds, cancelled: stats.cancelled,
+        maxStrength: stats.maxStrength, lastStrength: stats.lastStrength, lastHoldMs: stats.lastHoldMs,
+        lastFireKind: stats.lastFireKind, lastFireX: stats.lastFireX, lastFireY: stats.lastFireY,
+        frames: stats.frames, raf: raf !== 0, rafStarted: stats.rafStarted, active: alive(),
         display: canvas.style.display || 'none', dpr: DPR, w: W, h: H,
-        rings: rings.length, particles: particles.length, flashes: flashes.length, sweeps: sweeps.length, ticks: ticks.length,
-        reduced: reduced(), gesture: gesture ? gesture.phase : null, lastShockK: stats.lastShockK
+        packets: packets.length, crests: crests, glows: glows.length,
+        reduced: reduced(), pressed: !!gesture
       };
     },
     fireClick: fireClick,
-    fireShock: fireShock
+    fireStrong: fireStrong
   };
 }
 
@@ -3588,7 +3554,7 @@ function initRippleRadar () {
     try { initSearchGlass(); } catch (e) { console.error('[search-glass]', e); }
     try { initNavGlass(); } catch (e) { console.error('[nav-glass]', e); }
     try { initOceanDive(); } catch (e) { console.error('[ocean]', e); }
-    try { initRippleRadar(); } catch (e) { console.error('[ripple-fx]', e); }
+    try { initWaterRipple(); } catch (e) { console.error('[water-ripple]', e); }
   }
   function idle () {
     const raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };

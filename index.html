@@ -681,17 +681,13 @@ body.locked{overflow:hidden;}
   *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important;}
 }
 
-/* ---------- 点击水波 / 长按蓄力声呐冲击叠加层（见 assets/app.js 的 initRippleRadar） ----------
+/* ---------- 水面涟漪叠加层（见 assets/app.js 的 initWaterRipple） ----------
    一块全屏透明画布铺在页面最上层：不接指针事件（pointer-events:none）、不影响滚动与布局；
-   screen / plus-lighter 混合把冷白·冰青色的水波与雷达扫光真正「叠加提亮」到下方页面内容上。
+   普通混合模式绘制「波峰冷白 / 冰青高光 + 内侧深墨蓝波谷暗纹」，让水波在深色海面与浅色卡片上都有折射明暗；
    空闲时脚本会把它切到 display:none，不产生任何合成与渲染开销；reduce-motion 下不启用。 */
 #ripple-fx{
   position:fixed;inset:0;width:100%;height:100%;display:none;
   z-index:130;pointer-events:none;user-select:none;-webkit-user-select:none;
-  mix-blend-mode:screen;
-}
-@supports (mix-blend-mode: plus-lighter){
-  #ripple-fx{mix-blend-mode:plus-lighter;}
 }
 </style>
 </head>
