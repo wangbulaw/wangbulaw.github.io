@@ -2055,6 +2055,11 @@ function initOceanDive () {
     const tip = shell.querySelector('.player-tip');
     const badge = shell.querySelector('.player-badge');
     const badgeTxt = shell.querySelector('.player-badge-txt');
+    const qualityWrap = shell.querySelector('.quality');
+    const qualityBtn = qualityWrap ? qualityWrap.querySelector('.quality-btn') : null;
+    const qualityMenu = qualityWrap ? qualityWrap.querySelector('.quality-menu') : null;
+    const qualityBtnTxt = qualityBtn ? qualityBtn.querySelector('.quality-btn-txt') : null;
+    const panel = modal.querySelector('.modal-panel');
     const hlsUrl = it.video;
     const fallbackUrl = it.videoFallback || '';
     let hls = null;
@@ -2063,6 +2068,11 @@ function initOceanDive () {
     let netRetried = false;
     let destroyed = false;
     let nativeMode = false;
+    let qualityMode = 'auto';   // 'auto' | 'manual'
+    let qualityIdx = -1;        // manual 时为 hls.levels 下标；auto 时 -1
+    let qualityItems = [];       // { idx, height, label }
+    let qualityOpen = false;
+    let qualityListeners = null;
 
     function setOverlay (text) {
       if (!overlay) return;
@@ -2085,9 +2095,150 @@ function initOceanDive () {
       for (let i = 0; i < heights.length; i++) if (heights[i] <= h) best = heights[i];
       return best;
     }
-        function switchToFallback (text) {
+
+    /* ---------- 手动画质选择：菜单构建、锁定档位、降级隐藏 ----------
+       菜单打开时挂载到 `.modal-panel`（面板 relative + overflow-y:auto），
+       避免被 `.modal-media{overflow:hidden}` 裁掉；关闭后移回 `.quality` 容器。 */
+    function portalMenu () {
+      if (!panel || !qualityMenu) return;
+      if (qualityMenu.parentElement !== panel) panel.appendChild(qualityMenu);
+      const btnRect = qualityBtn.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      qualityMenu.style.top = (btnRect.bottom - panelRect.top + panel.scrollTop + 6) + 'px';
+      qualityMenu.style.right = (panelRect.right - btnRect.right) + 'px';
+    }
+    function unportalMenu () {
+      if (!qualityMenu) return;
+      if (panel && qualityMenu.parentElement === panel) qualityWrap.appendChild(qualityMenu);
+      qualityMenu.style.top = '';
+      qualityMenu.style.right = '';
+    }
+    function closeQualityMenu () {
+      qualityOpen = false;
+      if (qualityMenu) qualityMenu.hidden = true;
+      if (qualityBtn) qualityBtn.setAttribute('aria-expanded', 'false');
+      unportalMenu();
+    }
+    function openQualityMenu () {
+      if (!qualityWrap || !qualityMenu || !qualityBtn) return;
+      portalMenu();
+      qualityOpen = true;
+      qualityMenu.hidden = false;
+      qualityBtn.setAttribute('aria-expanded', 'true');
+    }
+    function hideQuality () {
+      closeQualityMenu();
+      if (qualityWrap) qualityWrap.hidden = true;
+    }
+    function currentQualityLabel () {
+      if (qualityMode === 'manual') {
+        const it = qualityItems.find(function (x) { return x.idx === qualityIdx; });
+        if (it) return it.label;
+        return qualityItems.length ? qualityItems[0].label : '自动';
+      }
+      return '自动';
+    }
+    function syncQualityUI () {
+      if (qualityBtnTxt) qualityBtnTxt.textContent = '画质 · ' + currentQualityLabel();
+      if (qualityMenu) {
+        Array.prototype.forEach.call(qualityMenu.querySelectorAll('.quality-item'), function (item) {
+          const idx = Number(item.dataset.idx);
+          const checked = qualityMode === 'auto' ? idx === -1 : idx === qualityIdx;
+          item.setAttribute('aria-checked', checked ? 'true' : 'false');
+        });
+      }
+    }
+    function makeMenuItem (idx, label, isAuto) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quality-item';
+      btn.setAttribute('role', 'menuitemradio');
+      btn.setAttribute('aria-checked', 'false');
+      btn.dataset.idx = String(idx);
+      btn.innerHTML = '<span class="quality-item-check" aria-hidden="true">✓</span><span class="quality-item-label">' + esc(label) + '</span>';
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        chooseQuality(idx, isAuto);
+      });
+      return btn;
+    }
+    function buildQualityMenu () {
+      if (!hls || !hls.levels || !hls.levels.length) { hideQuality(); return; }
+      const byHeight = new Map();
+      hls.levels.forEach(function (l, i) {
+        const h = Number(l.height) || 0;
+        if (!h) return;
+        const cur = byHeight.get(h);
+        if (!cur || (l.bitrate || 0) > (hls.levels[cur.idx].bitrate || 0)) {
+          byHeight.set(h, { idx: i, height: h, bitrate: l.bitrate || 0 });
+        }
+      });
+      qualityItems = Array.from(byHeight.values())
+        .sort(function (a, b) { return b.height - a.height; })
+        .map(function (it) { return { idx: it.idx, height: it.height, label: it.height + 'P' }; });
+      if (!qualityItems.length) { hideQuality(); return; }
+      qualityMenu.innerHTML = '';
+      qualityMenu.appendChild(makeMenuItem(-1, '自动', true));
+      qualityItems.forEach(function (it) { qualityMenu.appendChild(makeMenuItem(it.idx, it.label, false)); });
+      qualityWrap.hidden = false;
+      syncQualityUI();
+    }
+    function chooseQuality (idx, isAuto) {
+      if (!hls || destroyed) return;
+      const want = isAuto ? -1 : idx;
+      const wantMode = isAuto ? 'auto' : 'manual';
+      /* 同档重复点击跳过赋值，避免重复 immediateLevelSwitch 断片 */
+      if (qualityMode === wantMode && qualityIdx === want) { closeQualityMenu(); return; }
+      let applied = false;
+      try { hls.currentLevel = want; applied = true; } catch (e) { applied = false; }
+      /* setter 抛错时不提交本地状态，避免 UI 与 hls 不一致 */
+      if (!applied) { closeQualityMenu(); return; }
+      qualityMode = wantMode;
+      qualityIdx = want;
+      syncQualityUI();
+      closeQualityMenu();
+    }
+    function bindQualityEvents () {
+      if (!qualityWrap || !qualityBtn || !qualityMenu) return;
+      qualityBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (destroyed) return;
+        if (qualityOpen) closeQualityMenu(); else openQualityMenu();
+      });
+      function outsideMenu (target) {
+        if (qualityWrap.contains(target)) return true;
+        if (qualityMenu.contains(target)) return true;
+        return false;
+      }
+      qualityListeners = {
+        pointerdown: function (e) {
+          if (!qualityOpen) return;
+          if (outsideMenu(e.target)) return;
+          closeQualityMenu();
+        },
+        keydown: function (e) {
+          if (!qualityOpen) return;
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            e.preventDefault();
+            closeQualityMenu();
+            try { qualityBtn.focus(); } catch (err) {}
+          }
+        },
+        panelScroll: function () { if (qualityOpen) closeQualityMenu(); },
+        winResize: function () { if (qualityOpen) closeQualityMenu(); }
+      };
+      document.addEventListener('pointerdown', qualityListeners.pointerdown, true);
+      document.addEventListener('keydown', qualityListeners.keydown, true);
+      if (panel) panel.addEventListener('scroll', qualityListeners.panelScroll, true);
+      window.addEventListener('resize', qualityListeners.winResize);
+    }
+    bindQualityEvents();
+
+    function switchToFallback (text) {
       if (fallback || destroyed) return;
       fallback = true;
+      hideQuality();
       if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
       if (!fallbackUrl) return;
       setBadge('省流 360P', false);
@@ -2112,6 +2263,18 @@ function initOceanDive () {
 
     videoTeardown = function () {
       destroyed = true;
+      closeQualityMenu();
+      if (qualityListeners) {
+        document.removeEventListener('pointerdown', qualityListeners.pointerdown, true);
+        document.removeEventListener('keydown', qualityListeners.keydown, true);
+        if (panel) panel.removeEventListener('scroll', qualityListeners.panelScroll, true);
+        window.removeEventListener('resize', qualityListeners.winResize);
+        qualityListeners = null;
+      }
+      if (qualityMenu && panel && qualityMenu.parentElement === panel) panel.removeChild(qualityMenu);
+      qualityMode = 'auto';
+      qualityIdx = -1;
+      qualityItems = [];
       if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
       try { v.pause(); } catch (e) {}
     };
@@ -2125,6 +2288,7 @@ function initOceanDive () {
       nativeMode = true;
       v.preload = 'metadata';
       v.src = hlsUrl;
+      hideQuality();
       setBadge('自动画质', false);
       setOverlay('正在加载…');
       return;
@@ -2163,12 +2327,16 @@ function initOceanDive () {
         if (hls && !destroyed) hls.loadSource(hlsUrl);
       });
       hls.on(Hls.Events.MANIFEST_PARSED, function () {
-        if (!destroyed) setOverlay('缓冲中… 网络较慢时会自动降低清晰度');
+        if (!destroyed) {
+          setOverlay('缓冲中… 网络较慢时会自动降低清晰度');
+          buildQualityMenu();
+        }
       });
       function updateLevelBadge (idx) {
         if (!hls || !hls.levels || !hls.levels[idx]) return;
         const h = levelHeight(hls.levels[idx].height || 0);
-        setBadge('自动画质 · ' + h + 'P', h <= 240);
+        const prefix = qualityMode === 'manual' ? '手动画质' : '自动画质';
+        setBadge(prefix + ' · ' + h + 'P', h <= 240);
       }
       hls.on(Hls.Events.LEVEL_SWITCHED, function (evt, data) { updateLevelBadge(data.level); });
       hls.on(Hls.Events.FRAG_CHANGED, function () {
@@ -2206,6 +2374,12 @@ function initOceanDive () {
           '<video controls playsinline preload="none" poster="' + esc(it.cover) + '"></video>' +
           '<div class="player-badge" hidden><span class="dot"></span><span class="player-badge-txt">自动画质</span></div>' +
           '<div class="player-overlay"><span class="player-spin"></span><span class="player-tip">正在准备弱网播放器…</span></div>' +
+          '<div class="quality" hidden>' +
+            '<button type="button" class="quality-btn" aria-haspopup="true" aria-expanded="false" aria-label="画质选择">' +
+              '<span class="quality-btn-txt">画质 · 自动</span><span class="quality-btn-caret" aria-hidden="true">▾</span>' +
+            '</button>' +
+            '<div class="quality-menu" role="menu" aria-label="清晰度档位" hidden></div>' +
+          '</div>' +
         '</div>';
       setupVideoPlayer(it);
     } else {

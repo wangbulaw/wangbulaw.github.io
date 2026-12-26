@@ -363,6 +363,45 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 .player-spin{width:12px;height:12px;border-radius:50%;border:1.6px solid rgba(244,240,228,.28);border-top-color:rgba(244,240,228,.9);animation:pspin .8s linear infinite;flex:0 0 auto;}
 @keyframes pspin{to{transform:rotate(360deg)}}
 @media (max-width:560px){.player-overlay{font-size:11.5px;padding:6px 11px;}.player-badge{top:8px;left:8px;font-size:9.5px;padding:4px 8px;}}
+/* 手动画质选择：玻璃胶囊按钮 + 下拉菜单，沿用 badge 的克制深色玻璃 */
+.quality{position:absolute;top:12px;right:54px;z-index:4;display:inline-flex;flex-direction:column;align-items:flex-end;}
+.quality[hidden]{display:none;}
+.quality-btn{
+  display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 10px;border-radius:999px;
+  background:rgba(4,12,14,.62);border:1px solid rgba(244,240,228,.16);color:rgba(244,240,228,.86);
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;cursor:pointer;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  transition:background .2s,border-color .2s,color .2s;
+}
+.quality-btn:hover,.quality-btn[aria-expanded="true"]{background:rgba(4,12,14,.78);border-color:rgba(244,240,228,.34);color:var(--on);}
+.quality-btn:active{transform:translateY(1px);}
+.quality-btn:focus-visible{outline:2px solid var(--accent-soft);outline-offset:2px;}
+.quality-btn-caret{font-size:9px;opacity:.7;}
+.quality-menu{
+  position:absolute;top:calc(100% + 6px);right:0;min-width:148px;z-index:6;
+  display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:12px;
+  background:rgba(4,12,14,.82);border:1px solid rgba(244,240,228,.16);
+  -webkit-backdrop-filter:blur(10px) saturate(120%);backdrop-filter:blur(10px) saturate(120%);
+  box-shadow:0 14px 34px rgba(0,0,0,.5);
+  max-height:232px;overflow-y:auto;
+}
+.quality-menu[hidden]{display:none;}
+.quality-item{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:8px;
+  background:transparent;color:rgba(244,240,228,.86);font-family:var(--sans);font-size:12.5px;
+  letter-spacing:.03em;cursor:pointer;text-align:left;white-space:nowrap;
+}
+.quality-item:hover{background:rgba(244,240,228,.10);color:var(--on);}
+.quality-item[aria-checked="true"]{color:var(--on);font-weight:500;}
+.quality-item-check{width:12px;font-size:11px;color:#7fd6b4;opacity:0;}
+.quality-item[aria-checked="true"] .quality-item-check{opacity:1;}
+.quality-item-label{flex:1;}
+@media (max-width:560px){
+  .quality{top:8px;right:56px;}
+  .quality-btn{min-height:32px;padding:5px 10px;font-size:9.5px;}
+  .quality-menu{min-width:132px;max-height:224px;}
+  .quality-item{padding:8px 10px;font-size:12px;}
+}
 .modal-body{padding:30px 36px 34px;}
 .modal-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
 .modal-meta .tag{background:var(--ink);color:var(--paper);border:0;border-radius:2px;}
